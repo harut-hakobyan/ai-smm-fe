@@ -14,3 +14,5 @@ Initial scope:
 AI agent screens and Instagram OAuth are added after the multi-tenant foundation is deployed and verified.
 
 > Frontend deployment trigger: 2026-09-25
+
+> Redeploy Instagram connection UI: 2026-09-25
