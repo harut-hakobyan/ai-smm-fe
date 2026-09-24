@@ -1,0 +1,35 @@
+import axios from "axios";
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
+export const api = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  withXSRFToken: true,
+  headers: {
+    Accept: "application/json",
+  },
+});
+
+export async function ensureCsrfCookie(): Promise<void> {
+  await api.get("/sanctum/csrf-cookie");
+}
+
+export function errorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const errors = error.response?.data?.errors as
+      | Record<string, string[]>
+      | undefined;
+
+    if (errors) {
+      const first = Object.values(errors).flat()[0];
+      if (first) return first;
+    }
+
+    const message = error.response?.data?.message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+
+  return "Something went wrong. Please try again.";
+}

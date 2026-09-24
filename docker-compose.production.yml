@@ -1,0 +1,10 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: https://api.cardismantler.cc
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:3000"
