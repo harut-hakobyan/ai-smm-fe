@@ -12,3 +12,5 @@ Initial scope:
 - Production Docker deployment to `127.0.0.1:8090`
 
 AI agent screens and Instagram OAuth are added after the multi-tenant foundation is deployed and verified.
+
+> Frontend deployment trigger: 2026-09-25
