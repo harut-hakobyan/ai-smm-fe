@@ -22,7 +22,7 @@ jobs:
           username: ${{ secrets.SERVER_USERNAME }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "."
+          source: "app,lib,package.json,next-env.d.ts,next.config.ts,tsconfig.json,Dockerfile,docker-compose.production.yml,.dockerignore,.env.example"
           target: "/srv/ai-smm/fe"
           overwrite: true
 
