@@ -40,3 +40,14 @@ export type MeResponse = {
     tenants: Tenant[];
   };
 };
+
+export type SocialConnection = {
+  id: number;
+  tenant_id: number;
+  platform: string;
+  account_id: string | null;
+  username: string | null;
+  status: string;
+  connected_at: string | null;
+  token_expires_at: string | null;
+};
