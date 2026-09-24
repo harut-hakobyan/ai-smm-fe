@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
-import type { MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
+import type { InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -13,6 +13,7 @@ export default function DashboardPage() {
   const [details, setDetails] = useState<Tenant | null>(null);
   const [connections, setConnections] = useState<SocialConnection[]>([]);
   const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
+  const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -64,13 +65,22 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!selectedSlug || !instagram) {
       setInstagramMedia([]);
+      setInstagramPerformance(null);
       return;
     }
 
-    api.get<{ data: SocialMediaItem[] }>(
-      `/api/v1/tenants/${selectedSlug}/social-connections/${instagram.id}/media`,
-    )
-      .then(({ data }) => setInstagramMedia(data.data))
+    Promise.all([
+      api.get<{ data: SocialMediaItem[] }>(
+        `/api/v1/tenants/${selectedSlug}/social-connections/${instagram.id}/media`,
+      ),
+      api.get<{ data: InstagramPerformance }>(
+        `/api/v1/tenants/${selectedSlug}/social-connections/${instagram.id}/performance`,
+      ),
+    ])
+      .then(([mediaResponse, performanceResponse]) => {
+        setInstagramMedia(mediaResponse.data.data);
+        setInstagramPerformance(performanceResponse.data.data);
+      })
       .catch((caught) => setError(errorMessage(caught)));
   }, [instagram?.id, selectedSlug]);
 
@@ -104,7 +114,10 @@ export default function DashboardPage() {
         data: {
           connection: SocialConnection;
           synced_media: number;
+          synced_insights: number;
+          insight_warnings: number;
           media: SocialMediaItem[];
+          performance: InstagramPerformance;
         };
       }>(`/api/v1/tenants/${selectedSlug}/social-connections/${instagram.id}/sync`);
 
@@ -114,7 +127,11 @@ export default function DashboardPage() {
         ),
       );
       setInstagramMedia(data.data.media);
-      setSyncMessage(`Synced ${data.data.synced_media} recent Instagram items.`);
+      setInstagramPerformance(data.data.performance);
+      setSyncMessage(
+        `Synced ${data.data.synced_media} media items and ${data.data.synced_insights} performance snapshots` +
+          (data.data.insight_warnings ? ` · ${data.data.insight_warnings} insight warning(s)` : "."),
+      );
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -139,6 +156,7 @@ export default function DashboardPage() {
         ),
       );
       setInstagramMedia([]);
+      setInstagramPerformance(null);
       setSyncMessage("");
     } catch (caught) {
       setError(errorMessage(caught));
@@ -229,6 +247,78 @@ export default function DashboardPage() {
           </article>
         </section>
 
+        {instagram && instagramPerformance ? (
+          <section className="performance-panel" id="analytics">
+            <div className="performance-heading">
+              <div>
+                <p className="eyebrow">INSTAGRAM INTELLIGENCE</p>
+                <h2>Performance learning layer</h2>
+                <p className="panel-copy">
+                  Latest per-media insight snapshots. Historical snapshots are stored automatically every hour.
+                </p>
+              </div>
+              <span className="auto-sync-badge">Hourly auto-sync</span>
+            </div>
+
+            <div className="performance-grid">
+              <div>
+                <span>Media analyzed</span>
+                <strong>{instagramPerformance.media_with_insights.toLocaleString()}</strong>
+              </div>
+              <div>
+                <span>Cumulative views</span>
+                <strong>{instagramPerformance.cumulative_views.toLocaleString()}</strong>
+              </div>
+              <div>
+                <span>Cumulative post reach</span>
+                <strong>{instagramPerformance.cumulative_post_reach.toLocaleString()}</strong>
+              </div>
+              <div>
+                <span>Interactions</span>
+                <strong>{instagramPerformance.total_interactions.toLocaleString()}</strong>
+              </div>
+              <div>
+                <span>Interaction / reach</span>
+                <strong>
+                  {instagramPerformance.interaction_rate_on_reach == null
+                    ? "—"
+                    : `${instagramPerformance.interaction_rate_on_reach}%`}
+                </strong>
+              </div>
+            </div>
+
+            {instagramPerformance.top_media ? (
+              <a
+                className="top-media"
+                href={instagramPerformance.top_media.permalink || "#"}
+                target={instagramPerformance.top_media.permalink ? "_blank" : undefined}
+                rel={instagramPerformance.top_media.permalink ? "noreferrer" : undefined}
+              >
+                <div>
+                  <span>Top content by interactions</span>
+                  <strong>
+                    {instagramPerformance.top_media.media_product_type ||
+                      instagramPerformance.top_media.media_type ||
+                      "Instagram media"}
+                  </strong>
+                  <p>
+                    {instagramPerformance.top_media.caption?.trim()
+                      ? instagramPerformance.top_media.caption.slice(0, 180)
+                      : "No caption"}
+                  </p>
+                </div>
+                <div className="top-media-stats">
+                  <span>{(instagramPerformance.top_media.views ?? 0).toLocaleString()} views</span>
+                  <span>{(instagramPerformance.top_media.reach ?? 0).toLocaleString()} reach</span>
+                  <span>
+                    {(instagramPerformance.top_media.total_interactions ?? 0).toLocaleString()} interactions
+                  </span>
+                </div>
+              </a>
+            ) : null}
+          </section>
+        ) : null}
+
         <section className="panel-grid">
           <article className="panel" id="agents">
             <div className="panel-heading">
@@ -310,16 +400,18 @@ export default function DashboardPage() {
                         rel={item.permalink ? "noreferrer" : undefined}
                         key={item.id}
                       >
-                        <strong>{item.media_type || "MEDIA"}</strong>
+                        <strong>{item.media_product_type || item.media_type || "MEDIA"}</strong>
                         <p>
                           {item.caption?.trim()
                             ? item.caption.slice(0, 110)
                             : "Instagram media without a caption"}
                         </p>
                         <span>
-                          {item.published_at
-                            ? new Date(item.published_at).toLocaleDateString()
-                            : "Unknown date"}
+                          {item.latest_insight
+                            ? `${(item.latest_insight.views ?? 0).toLocaleString()} views · ${(item.latest_insight.total_interactions ?? 0).toLocaleString()} interactions`
+                            : item.published_at
+                              ? new Date(item.published_at).toLocaleDateString()
+                              : "No insight snapshot yet"}
                         </span>
                       </a>
                     ))

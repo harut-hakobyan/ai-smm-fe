@@ -59,6 +59,20 @@ export type SocialConnection = {
   sync_error?: string | null;
 };
 
+export type SocialMediaInsight = {
+  id: number;
+  views: number | null;
+  reach: number | null;
+  likes: number | null;
+  comments: number | null;
+  saved: number | null;
+  shares: number | null;
+  total_interactions: number | null;
+  avg_watch_time_ms: number | null;
+  total_watch_time_ms: number | null;
+  snapshot_hour: string;
+};
+
 export type SocialMediaItem = {
   id: number;
   tenant_id: number;
@@ -66,9 +80,32 @@ export type SocialMediaItem = {
   platform: string;
   external_id: string;
   media_type: string | null;
+  media_product_type: string | null;
   caption: string | null;
   media_url: string | null;
   thumbnail_url: string | null;
   permalink: string | null;
   published_at: string | null;
+  like_count: number | null;
+  comments_count: number | null;
+  latest_insight?: SocialMediaInsight | null;
+};
+
+export type InstagramPerformance = {
+  media_with_insights: number;
+  cumulative_views: number;
+  cumulative_post_reach: number;
+  total_interactions: number;
+  interaction_rate_on_reach: number | null;
+  top_media: {
+    external_id: string | null;
+    media_type: string | null;
+    media_product_type: string | null;
+    caption: string | null;
+    permalink: string | null;
+    published_at: string | null;
+    views: number | null;
+    reach: number | null;
+    total_interactions: number | null;
+  } | null;
 };
