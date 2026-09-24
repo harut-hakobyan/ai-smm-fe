@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
-import type { MeResponse, Tenant } from "@/lib/types";
+import type { MeResponse, SocialConnection, Tenant } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse["data"] | null>(null);
   const [selectedSlug, setSelectedSlug] = useState("");
   const [details, setDetails] = useState<Tenant | null>(null);
+  const [connections, setConnections] = useState<SocialConnection[]>([]);
+  const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -31,8 +33,16 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!selectedSlug) return;
 
-    api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`)
-      .then(({ data }) => setDetails(data.data))
+    setError("");
+
+    Promise.all([
+      api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`),
+      api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
+    ])
+      .then(([tenantResponse, connectionsResponse]) => {
+        setDetails(tenantResponse.data.data);
+        setConnections(connectionsResponse.data.data);
+      })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
 
@@ -40,6 +50,52 @@ export default function DashboardPage() {
     () => me?.tenants.find((tenant) => tenant.slug === selectedSlug) ?? null,
     [me, selectedSlug],
   );
+
+  const instagram = useMemo(
+    () => connections.find(
+      (connection) => connection.platform === "instagram" && connection.status === "active",
+    ) ?? null,
+    [connections],
+  );
+
+  async function connectInstagram() {
+    if (!selectedSlug) return;
+
+    setConnectingInstagram(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{
+        data: { authorization_url: string };
+      }>(`/api/v1/tenants/${selectedSlug}/social-connections/instagram/connect`);
+
+      window.location.assign(data.data.authorization_url);
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setConnectingInstagram(false);
+    }
+  }
+
+  async function disconnectInstagram() {
+    if (!selectedSlug || !instagram) return;
+
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/social-connections/${instagram.id}`,
+      );
+      setConnections((current) =>
+        current.map((connection) =>
+          connection.id === instagram.id
+            ? { ...connection, status: "disconnected", token_expires_at: null }
+            : connection,
+        ),
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }
 
   async function logout() {
     try {
@@ -57,7 +113,11 @@ export default function DashboardPage() {
     );
   }
 
-  const profile = details?.businessProfile ?? details?.business_profile ?? selected?.businessProfile ?? selected?.business_profile;
+  const profile =
+    details?.businessProfile ??
+    details?.business_profile ??
+    selected?.businessProfile ??
+    selected?.business_profile;
   const settings = details?.settings;
 
   return (
@@ -148,9 +208,24 @@ export default function DashboardPage() {
                 ? `Website source: ${profile.website}`
                 : "This workspace does not need a website. Instagram and owner-provided business facts can become its knowledge source."}
             </p>
+
             <div className="connection-placeholder">
-              <span>Instagram</span>
-              <button disabled>Connect in next milestone</button>
+              <div>
+                <strong>Instagram</strong>
+                <p className="panel-copy">
+                  {instagram
+                    ? `Connected as @${instagram.username || instagram.account_id}`
+                    : "Connect a Business or Creator account with Meta OAuth."}
+                </p>
+              </div>
+
+              {instagram ? (
+                <button onClick={disconnectInstagram}>Disconnect</button>
+              ) : (
+                <button onClick={connectInstagram} disabled={connectingInstagram}>
+                  {connectingInstagram ? "Connecting…" : "Connect Instagram"}
+                </button>
+              )}
             </div>
           </article>
         </section>
