@@ -48,6 +48,27 @@ export type SocialConnection = {
   account_id: string | null;
   username: string | null;
   status: string;
+  profile_data?: {
+    id?: string;
+    username?: string;
+    account_type?: string;
+  } | null;
   connected_at: string | null;
   token_expires_at: string | null;
+  last_synced_at?: string | null;
+  sync_error?: string | null;
+};
+
+export type SocialMediaItem = {
+  id: number;
+  tenant_id: number;
+  social_connection_id: number;
+  platform: string;
+  external_id: string;
+  media_type: string | null;
+  caption: string | null;
+  media_url: string | null;
+  thumbnail_url: string | null;
+  permalink: string | null;
+  published_at: string | null;
 };

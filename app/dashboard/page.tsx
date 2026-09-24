@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
-import type { MeResponse, SocialConnection, Tenant } from "@/lib/types";
+import type { MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -12,7 +12,10 @@ export default function DashboardPage() {
   const [selectedSlug, setSelectedSlug] = useState("");
   const [details, setDetails] = useState<Tenant | null>(null);
   const [connections, setConnections] = useState<SocialConnection[]>([]);
+  const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
+  const [syncingInstagram, setSyncingInstagram] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -58,6 +61,19 @@ export default function DashboardPage() {
     [connections],
   );
 
+  useEffect(() => {
+    if (!selectedSlug || !instagram) {
+      setInstagramMedia([]);
+      return;
+    }
+
+    api.get<{ data: SocialMediaItem[] }>(
+      `/api/v1/tenants/${selectedSlug}/social-connections/${instagram.id}/media`,
+    )
+      .then(({ data }) => setInstagramMedia(data.data))
+      .catch((caught) => setError(errorMessage(caught)));
+  }, [instagram?.id, selectedSlug]);
+
   async function connectInstagram() {
     if (!selectedSlug) return;
 
@@ -73,6 +89,36 @@ export default function DashboardPage() {
     } catch (caught) {
       setError(errorMessage(caught));
       setConnectingInstagram(false);
+    }
+  }
+
+  async function syncInstagram() {
+    if (!selectedSlug || !instagram) return;
+
+    setSyncingInstagram(true);
+    setSyncMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{
+        data: {
+          connection: SocialConnection;
+          synced_media: number;
+          media: SocialMediaItem[];
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/social-connections/${instagram.id}/sync`);
+
+      setConnections((current) =>
+        current.map((connection) =>
+          connection.id === instagram.id ? data.data.connection : connection,
+        ),
+      );
+      setInstagramMedia(data.data.media);
+      setSyncMessage(`Synced ${data.data.synced_media} recent Instagram items.`);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setSyncingInstagram(false);
     }
   }
 
@@ -92,6 +138,8 @@ export default function DashboardPage() {
             : connection,
         ),
       );
+      setInstagramMedia([]);
+      setSyncMessage("");
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -220,13 +268,69 @@ export default function DashboardPage() {
               </div>
 
               {instagram ? (
-                <button onClick={disconnectInstagram}>Disconnect</button>
+                <div className="connection-actions">
+                  <button onClick={syncInstagram} disabled={syncingInstagram}>
+                    {syncingInstagram ? "Syncing…" : "Sync Instagram"}
+                  </button>
+                  <button onClick={disconnectInstagram}>Disconnect</button>
+                </div>
               ) : (
                 <button onClick={connectInstagram} disabled={connectingInstagram}>
                   {connectingInstagram ? "Connecting…" : "Connect Instagram"}
                 </button>
               )}
             </div>
+
+            {instagram ? (
+              <div className="instagram-sync">
+                <div className="sync-meta">
+                  <span>
+                    Account type: <strong>{instagram.profile_data?.account_type || "Professional"}</strong>
+                  </span>
+                  <span>
+                    Last sync:{" "}
+                    <strong>
+                      {instagram.last_synced_at
+                        ? new Date(instagram.last_synced_at).toLocaleString()
+                        : "Not synced yet"}
+                    </strong>
+                  </span>
+                </div>
+
+                {syncMessage ? <p className="sync-success">{syncMessage}</p> : null}
+                {instagram.sync_error ? <p className="inline-error">{instagram.sync_error}</p> : null}
+
+                <div className="social-media-list">
+                  {instagramMedia.length ? (
+                    instagramMedia.slice(0, 8).map((item) => (
+                      <a
+                        className="social-media-item"
+                        href={item.permalink || "#"}
+                        target={item.permalink ? "_blank" : undefined}
+                        rel={item.permalink ? "noreferrer" : undefined}
+                        key={item.id}
+                      >
+                        <strong>{item.media_type || "MEDIA"}</strong>
+                        <p>
+                          {item.caption?.trim()
+                            ? item.caption.slice(0, 110)
+                            : "Instagram media without a caption"}
+                        </p>
+                        <span>
+                          {item.published_at
+                            ? new Date(item.published_at).toLocaleDateString()
+                            : "Unknown date"}
+                        </span>
+                      </a>
+                    ))
+                  ) : (
+                    <p className="panel-copy">
+                      No imported media yet. Click Sync Instagram to pull recent posts and Reels.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : null}
           </article>
         </section>
       </section>
