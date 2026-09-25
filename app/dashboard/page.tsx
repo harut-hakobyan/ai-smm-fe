@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -49,6 +49,11 @@ export default function DashboardPage() {
   const [connections, setConnections] = useState<SocialConnection[]>([]);
   const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
   const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
+  const [sourceAssets, setSourceAssets] = useState<SourceAsset[]>([]);
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const [mediaMessage, setMediaMessage] = useState("");
+  const [mediaBusyId, setMediaBusyId] = useState<number | null>(null);
+  const [mediaFilter, setMediaFilter] = useState<"all" | "image" | "video" | "ready" | "pending">("all");
   const [autopilotStatus, setAutopilotStatus] = useState<AutopilotStatus | null>(null);
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
@@ -106,6 +111,7 @@ export default function DashboardPage() {
       api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`),
       api.get<{ data: BusinessKnowledgeState }>(`/api/v1/tenants/${selectedSlug}/business-knowledge`),
       api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
+      api.get<{ data: SourceAsset[] }>(`/api/v1/tenants/${selectedSlug}/source-assets`),
       api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
       api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
       api.get<{ data: ContentCalendarState }>(`/api/v1/tenants/${selectedSlug}/content-calendar`),
@@ -114,10 +120,11 @@ export default function DashboardPage() {
       api.get<{ data: PublisherState }>(`/api/v1/tenants/${selectedSlug}/publisher`),
       api.get<{ data: ConversationIntelligenceState }>(`/api/v1/tenants/${selectedSlug}/conversation-intelligence`),
     ])
-      .then(([tenantResponse, knowledgeResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
+      .then(([tenantResponse, knowledgeResponse, connectionsResponse, sourceAssetsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
         setDetails(tenantResponse.data.data);
         setKnowledgeState(knowledgeResponse.data.data);
         setConnections(connectionsResponse.data.data);
+        setSourceAssets(sourceAssetsResponse.data.data);
         setDirector(directorResponse.data.data);
         setDraftState(draftResponse.data.data);
         setCalendarState(calendarResponse.data.data);
@@ -176,6 +183,38 @@ export default function DashboardPage() {
     return map;
   }, [visualState]);
 
+  const visibleSourceAssets = useMemo(() => {
+    if (mediaFilter === "all") return sourceAssets;
+    if (mediaFilter === "image" || mediaFilter === "video") {
+      return sourceAssets.filter((asset) => asset.asset_type === mediaFilter);
+    }
+    if (mediaFilter === "ready") {
+      return sourceAssets.filter((asset) => asset.analysis_status === "ready" && asset.ai_enabled);
+    }
+
+    return sourceAssets.filter((asset) => asset.analysis_status === "pending" && asset.ai_enabled);
+  }, [mediaFilter, sourceAssets]);
+
+  const sourceMediaStats = useMemo(() => ({
+    total: sourceAssets.length,
+    images: sourceAssets.filter((asset) => asset.asset_type === "image").length,
+    videos: sourceAssets.filter((asset) => asset.asset_type === "video").length,
+    ready: sourceAssets.filter((asset) => asset.analysis_status === "ready" && asset.ai_enabled).length,
+    pending: sourceAssets.filter((asset) => asset.analysis_status === "pending" && asset.ai_enabled).length,
+  }), [sourceAssets]);
+
+  useEffect(() => {
+    if (!selectedSlug || !sourceAssets.some((asset) => asset.analysis_status === "pending" && asset.ai_enabled)) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadSourceAssets().catch((caught) => setError(errorMessage(caught)));
+    }, 8000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, sourceAssets]);
+
   useEffect(() => {
     if (!selectedSlug || !instagram) {
       setInstagramMedia([]);
@@ -197,6 +236,112 @@ export default function DashboardPage() {
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [instagram?.id, selectedSlug]);
+
+  async function loadSourceAssets(): Promise<SourceAsset[]> {
+    if (!selectedSlug) return [];
+
+    const { data } = await api.get<{ data: SourceAsset[] }>(
+      `/api/v1/tenants/${selectedSlug}/source-assets`,
+    );
+
+    setSourceAssets(data.data);
+    return data.data;
+  }
+
+  async function uploadSourceFiles(files: File[]) {
+    if (!selectedSlug || files.length === 0) return;
+
+    const accepted = files
+      .filter((file) => [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/mp4",
+        "video/quicktime",
+      ].includes(file.type))
+      .slice(0, 20);
+
+    if (accepted.length === 0) {
+      setError("Choose JPG, PNG, WEBP, MP4, or MOV files.");
+      return;
+    }
+
+    setMediaUploading(true);
+    setMediaMessage("");
+    setError("");
+
+    try {
+      for (let index = 0; index < accepted.length; index += 1) {
+        const file = accepted[index];
+        setMediaMessage(`Uploading ${index + 1}/${accepted.length}: ${file.name}`);
+
+        const form = new FormData();
+        form.append("file", file);
+        form.append("title", file.name.replace(/\.[^.]+$/, "").replaceAll("_", " "));
+
+        await api.post(
+          `/api/v1/tenants/${selectedSlug}/source-assets`,
+          form,
+        );
+      }
+
+      const assets = await loadSourceAssets();
+      setMediaMessage(
+        `${accepted.length} file(s) uploaded. AI analysis is running in the background · ${assets.length} total assets.`,
+      );
+      await loadAutopilot().catch(() => undefined);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setMediaUploading(false);
+    }
+  }
+
+  async function setSourceAssetAi(assetId: number, enabled: boolean) {
+    if (!selectedSlug) return;
+
+    setMediaBusyId(assetId);
+    setError("");
+
+    try {
+      const { data } = await api.patch<{ data: SourceAsset }>(
+        `/api/v1/tenants/${selectedSlug}/source-assets/${assetId}`,
+        { ai_enabled: enabled },
+      );
+
+      setSourceAssets((current) =>
+        current.map((asset) => asset.id === assetId ? data.data : asset),
+      );
+      await loadAutopilot().catch(() => undefined);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setMediaBusyId(null);
+    }
+  }
+
+  async function archiveSourceAsset(assetId: number) {
+    if (!selectedSlug) return;
+
+    setMediaBusyId(assetId);
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/source-assets/${assetId}`,
+      );
+      setSourceAssets((current) => current.filter((asset) => asset.id !== assetId));
+      await loadAutopilot().catch(() => undefined);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setMediaBusyId(null);
+    }
+  }
+
+  function sourceAssetUrl(asset: SourceAsset): string {
+    return `${API_BASE_URL.replace(/\/$/, "")}${asset.file_url}`;
+  }
 
   async function loadAutopilot(): Promise<AutopilotStatus> {
     if (!selectedSlug) {
@@ -900,6 +1045,7 @@ export default function DashboardPage() {
         <nav>
           <a className="active" href="#overview">Overview</a>
           <a href="#autopilot">Autopilot</a>
+          <a href="#media-library">Media Library</a>
           <a href="#knowledge">Knowledge</a>
           <a href="#agents">AI agents</a>
           <a href="#content">Content</a>
@@ -1184,6 +1330,224 @@ export default function DashboardPage() {
             ) : null}
           </section>
         ) : null}
+
+        <section className="media-library-panel" id="media-library">
+          <div className="media-library-heading">
+            <div>
+              <p className="eyebrow">REAL BUSINESS MEDIA</p>
+              <h2>Media Library</h2>
+              <p className="panel-copy">
+                Upload client-owned photos and videos. AI analyzes every enabled asset, gives the Director
+                a media inventory, and can reuse the strongest matching real media in future planned posts and Reels.
+              </p>
+            </div>
+            <div className="media-library-heading-actions">
+              <span className="media-ready-count">{sourceMediaStats.ready} AI ready</span>
+              <label className="button primary media-upload-button" htmlFor="media-library-upload">
+                {mediaUploading ? "Uploading…" : "Upload media"}
+              </label>
+              <input
+                id="media-library-upload"
+                className="media-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
+                multiple
+                disabled={mediaUploading}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  void uploadSourceFiles(files);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            className="media-upload-dropzone"
+            onDragOver={(event) => {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "copy";
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              void uploadSourceFiles(Array.from(event.dataTransfer.files));
+            }}
+          >
+            <strong>Drop photos or videos here</strong>
+            <span>JPG · PNG · WEBP · MP4 · MOV · up to 150 MB per file</span>
+            <small>
+              New uploads stay private inside this tenant. Uploading media does not publish anything to Instagram.
+            </small>
+          </div>
+
+          {mediaMessage ? <p className="sync-success">{mediaMessage}</p> : null}
+
+          <div className="media-library-stats">
+            <div>
+              <span>Total assets</span>
+              <strong>{sourceMediaStats.total}</strong>
+            </div>
+            <div>
+              <span>Photos</span>
+              <strong>{sourceMediaStats.images}</strong>
+            </div>
+            <div>
+              <span>Videos</span>
+              <strong>{sourceMediaStats.videos}</strong>
+            </div>
+            <div>
+              <span>AI ready</span>
+              <strong>{sourceMediaStats.ready}</strong>
+            </div>
+            <div>
+              <span>Analyzing</span>
+              <strong>{sourceMediaStats.pending}</strong>
+            </div>
+          </div>
+
+          <div className="media-filter-row">
+            {([
+              ["all", "All"],
+              ["image", "Photos"],
+              ["video", "Videos"],
+              ["ready", "AI ready"],
+              ["pending", "Analyzing"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                className={mediaFilter === value ? "active" : ""}
+                onClick={() => setMediaFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="media-library-grid">
+            {visibleSourceAssets.map((asset) => (
+              <article className="media-asset-card" key={asset.id}>
+                <div className="media-preview">
+                  {asset.asset_type === "video" ? (
+                    <video
+                      src={sourceAssetUrl(asset)}
+                      controls
+                      preload="metadata"
+                      playsInline
+                    />
+                  ) : (
+                    <img
+                      src={sourceAssetUrl(asset)}
+                      alt={asset.alt_text || asset.title || asset.original_name || "Uploaded business media"}
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="media-preview-badges">
+                    <span>{asset.asset_type === "video" ? "VIDEO" : "PHOTO"}</span>
+                    <span className={`analysis-${asset.analysis_status}`}>
+                      {asset.analysis_status === "ready"
+                        ? "AI READY"
+                        : asset.analysis_status === "disabled"
+                          ? "AI OFF"
+                          : "ANALYZING"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="media-asset-body">
+                  <div className="media-asset-title">
+                    <div>
+                      <strong>{asset.title || asset.original_name || `Media #${asset.id}`}</strong>
+                      <small>
+                        {asset.orientation || "unknown"}
+                        {asset.duration_ms
+                          ? ` · ${Math.round(asset.duration_ms / 1000)} sec`
+                          : asset.width && asset.height
+                            ? ` · ${asset.width}×${asset.height}`
+                            : ""}
+                      </small>
+                    </div>
+                    <span className="media-use-count">Used {asset.usage_count}×</span>
+                  </div>
+
+                  {asset.analysis ? (
+                    <div className="media-analysis">
+                      <p>{asset.analysis.summary || "AI analysis completed."}</p>
+                      <div className="media-analysis-tags">
+                        {(asset.analysis.tags ?? []).slice(0, 6).map((tag) => (
+                          <span key={tag}>{tag}</span>
+                        ))}
+                      </div>
+                      {(asset.analysis.content_opportunities ?? []).length ? (
+                        <div className="media-opportunities">
+                          <strong>Content opportunities</strong>
+                          <span>
+                            {(asset.analysis.content_opportunities ?? []).slice(0, 3).join(" · ")}
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="media-analysis-meta">
+                        {asset.analysis.subject_category ? (
+                          <span>{asset.analysis.subject_category.replaceAll("_", " ")}</span>
+                        ) : null}
+                        {asset.analysis.dominant_scene_type ? (
+                          <span>{asset.analysis.dominant_scene_type.replaceAll("_", " ")}</span>
+                        ) : null}
+                        {asset.analysis.visual_energy ? (
+                          <span>{asset.analysis.visual_energy} energy</span>
+                        ) : null}
+                        {asset.analysis.confidence ? (
+                          <span>{asset.analysis.confidence} confidence</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="media-analysis-pending">
+                      {asset.ai_enabled
+                        ? "AI is scanning this asset. It becomes available to planning when analysis finishes."
+                        : "This asset is private but excluded from AI planning."}
+                    </div>
+                  )}
+
+                  <div className="media-asset-actions">
+                    <button
+                      className={asset.ai_enabled ? "media-ai-toggle enabled" : "media-ai-toggle"}
+                      disabled={mediaBusyId === asset.id}
+                      onClick={() => setSourceAssetAi(asset.id, !asset.ai_enabled)}
+                    >
+                      {asset.ai_enabled ? "✓ Available to AI" : "Enable for AI"}
+                    </button>
+                    <button
+                      className="media-archive-button"
+                      disabled={mediaBusyId === asset.id}
+                      onClick={() => archiveSourceAsset(asset.id)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  {asset.last_used_at ? (
+                    <small className="media-last-used">
+                      Last selected {new Date(asset.last_used_at).toLocaleDateString()}
+                    </small>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+
+            {!visibleSourceAssets.length ? (
+              <div className="empty-media-state">
+                <strong>
+                  {sourceAssets.length ? "No assets match this filter" : "No client media uploaded yet"}
+                </strong>
+                <p>
+                  {sourceAssets.length
+                    ? "Choose another filter or upload more media."
+                    : "Upload real photos and videos so the AI team can understand what content the business already owns and reuse it when it fits a planned post."}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
 
         <section className="knowledge-panel" id="knowledge">
           <div className="knowledge-heading">
@@ -1913,6 +2277,9 @@ export default function DashboardPage() {
                     <span className={`visual-status visual-status-${asset.status}`}>
                       {asset.status.replaceAll("_", " ")}
                     </span>
+                    {asset.origin === "source_media" ? (
+                      <span className="visual-origin-badge">REAL MEDIA</span>
+                    ) : null}
                   </div>
 
                   <div className="visual-card-body">
@@ -1924,6 +2291,21 @@ export default function DashboardPage() {
                       {asset.width && asset.height ? `${asset.width}×${asset.height}` : "Image"} ·{" "}
                       {asset.draft?.language?.toUpperCase() || "—"} · {asset.draft?.content_type || "image"}
                     </p>
+
+                    {asset.origin === "source_media" ? (
+                      <div className="visual-source-note">
+                        <strong>Selected from Media Library</strong>
+                        <span>
+                          Source #{asset.source_media_asset_id ?? "—"}
+                          {asset.source_selection_confidence
+                            ? ` · ${asset.source_selection_confidence} confidence`
+                            : ""}
+                        </span>
+                        {asset.source_selection_rationale ? (
+                          <p>{asset.source_selection_rationale}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
 
                     {asset.review ? (
                       <div className="visual-review">

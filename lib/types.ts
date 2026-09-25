@@ -63,6 +63,52 @@ export type SocialConnection = {
   sync_error?: string | null;
 };
 
+export type SourceAssetAnalysis = {
+  subject_category?: string | null;
+  composition?: string | null;
+  human_presence?: string | null;
+  lighting?: string | null;
+  color_profile?: string | null;
+  visual_energy?: string | null;
+  authenticity?: string | null;
+  text_overlay?: string | null;
+  opening_scene_type?: string | null;
+  dominant_scene_type?: string | null;
+  scene_variety?: string | null;
+  has_audio?: boolean | null;
+  summary?: string | null;
+  tags?: string[];
+  content_opportunities?: string[];
+  suggested_formats?: string[];
+  confidence?: string | null;
+  analyzed_at?: string | null;
+};
+
+export type SourceAsset = {
+  id: number;
+  uuid: string;
+  status: string;
+  ai_enabled: boolean;
+  asset_type: "image" | "video";
+  source_type: string;
+  original_name: string | null;
+  mime_type: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  duration_ms: number | null;
+  orientation: string | null;
+  title: string | null;
+  alt_text: string | null;
+  tags: string[];
+  usage_count: number;
+  last_used_at: string | null;
+  analysis_status: "pending" | "ready" | "disabled";
+  analysis: SourceAssetAnalysis | null;
+  file_url: string;
+  created_at: string | null;
+};
+
 export type SocialMediaInsight = {
   id: number;
   views: number | null;
@@ -341,6 +387,10 @@ export type VisualAsset = {
   height: number | null;
   bytes: number | null;
   model: string;
+  origin?: "source_media" | "generated";
+  source_media_asset_id?: number | null;
+  source_selection_confidence?: string | null;
+  source_selection_rationale?: string | null;
   generated_at: string | null;
   approved_at: string | null;
   file_url: string;
