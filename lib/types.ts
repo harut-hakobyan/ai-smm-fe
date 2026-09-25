@@ -29,6 +29,7 @@ export type Tenant = {
     reply_sending_enabled: boolean;
     approval_mode: string;
     default_languages: string[] | null;
+    agent_overrides?: Record<string, boolean> | null;
   } | null;
 };
 
@@ -76,6 +77,20 @@ export type SourceAssetAnalysis = {
   seasonal_fit?: Array<"spring" | "summer" | "autumn" | "winter" | "year_round">;
   occasion_fit?: string[];
   seasonal_signals?: string[];
+  domain_summary?: string | null;
+  business_entities?: Array<{
+    category: string;
+    name: string;
+    confidence: "low" | "medium" | "high";
+    prominence: "primary" | "secondary" | "accent";
+    evidence: string;
+  }>;
+  business_attributes?: Array<{
+    key: string;
+    value: string;
+    confidence: "low" | "medium" | "high";
+    evidence: string;
+  }>;
   profile_version?: number | null;
   opening_scene_type?: string | null;
   dominant_scene_type?: string | null;
@@ -736,6 +751,10 @@ export type AutopilotCapabilities = {
     sync_ready: boolean;
   };
   stages: Record<string, boolean>;
+  agent_controls?: {
+    available: string[];
+    overrides: Record<string, boolean>;
+  };
   stop_after: string;
   safety: Record<string, boolean>;
 };
