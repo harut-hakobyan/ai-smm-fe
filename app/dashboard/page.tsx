@@ -117,7 +117,14 @@ export default function DashboardPage() {
         const latest = state?.latest_run;
 
         if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
+          if (latest.status === "failed") {
+            setError(latest.error || "Director run failed without an error message.");
+          }
           break;
+        }
+
+        if (attempt === 69) {
+          setError("Director polling timed out. The background job may still be running.");
         }
       }
     } catch (caught) {
