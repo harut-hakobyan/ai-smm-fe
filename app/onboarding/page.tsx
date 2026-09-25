@@ -20,6 +20,7 @@ export default function OnboardingPage() {
   const [connections, setConnections] = useState<SocialConnection[]>([]);
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState("");
+  const [importMessage, setImportMessage] = useState("");
   const [error, setError] = useState("");
 
   const [profile, setProfile] = useState({
@@ -132,6 +133,7 @@ export default function OnboardingPage() {
         city: profile.city.trim() || null,
         brand_tone: profile.brand_tone.trim() || null,
       });
+      await reloadKnowledge();
       setStep(2);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -146,6 +148,56 @@ export default function OnboardingPage() {
       `/api/v1/tenants/${slug}/business-knowledge`,
     );
     setKnowledge(data.data);
+  }
+
+  async function importWebsiteKnowledge() {
+    if (!slug || !knowledge?.website) return;
+
+    setBusy("import");
+    setImportMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{
+        data: {
+          pages_scanned: number;
+          candidates_created: number;
+          candidates_updated: number;
+          verified_preserved: number;
+        };
+      }>(`/api/v1/tenants/${slug}/business-knowledge/import-website`);
+
+      await reloadKnowledge();
+      setImportMessage(
+        `Scanned ${data.data.pages_scanned} page(s) · ` +
+        `${data.data.candidates_created} new candidate(s) · ` +
+        `${data.data.candidates_updated} refreshed · ` +
+        `${data.data.verified_preserved} verified preserved.`,
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function verifyKnowledge(itemId: number) {
+    if (!slug) return;
+
+    setBusy(`verify-${itemId}`);
+    setError("");
+
+    try {
+      await api.put(
+        `/api/v1/tenants/${slug}/business-knowledge/${itemId}`,
+        { active: true },
+      );
+      await reloadKnowledge();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy("");
+    }
   }
 
   async function addKnowledge() {
@@ -338,6 +390,31 @@ export default function OnboardingPage() {
               not to invent business claims outside these verified facts.
             </p>
 
+            {knowledge?.website ? (
+              <div className="onboarding-website-import">
+                <div>
+                  <span>Website source</span>
+                  <strong>{knowledge.website}</strong>
+                  <p>Imported pages remain unverified until you review and approve each candidate.</p>
+                </div>
+                <button
+                  className="button ghost"
+                  onClick={importWebsiteKnowledge}
+                  disabled={busy === "import"}
+                >
+                  {busy === "import" ? "Importing…" : "Import website candidates"}
+                </button>
+                {importMessage ? <small>{importMessage}</small> : null}
+              </div>
+            ) : (
+              <div className="onboarding-website-import">
+                <div>
+                  <span>Instagram-first workspace</span>
+                  <p>No website is required. Add owner-confirmed facts manually below.</p>
+                </div>
+              </div>
+            )}
+
             <div className="onboarding-knowledge-form">
               <select
                 value={knowledgeForm.kind}
@@ -386,16 +463,44 @@ export default function OnboardingPage() {
 
             <div className="onboarding-knowledge-list">
               {(knowledge?.items ?? []).map((item) => (
-                <article key={item.id}>
-                  <span>{item.kind}{item.language ? ` · ${item.language.toUpperCase()}` : ""}</span>
+                <article
+                  key={item.id}
+                  className={!item.verified_at ? "onboarding-knowledge-unverified" : ""}
+                >
+                  <div className="onboarding-knowledge-head">
+                    <span>{item.kind}{item.language ? ` · ${item.language.toUpperCase()}` : ""}</span>
+                    <em>
+                      {item.active
+                        ? "VERIFIED · ACTIVE"
+                        : item.verified_at
+                          ? "VERIFIED · INACTIVE"
+                          : "NEEDS REVIEW"}
+                    </em>
+                  </div>
                   <strong>{item.title}</strong>
                   <p>{item.content}</p>
-                  <button
-                    onClick={() => removeKnowledge(item.id)}
-                    disabled={busy === `delete-${item.id}`}
-                  >
-                    Delete
-                  </button>
+                  {item.source_url ? (
+                    <a href={item.source_url} target="_blank" rel="noreferrer">
+                      Review source
+                    </a>
+                  ) : null}
+                  <div className="onboarding-knowledge-actions">
+                    {!item.verified_at ? (
+                      <button
+                        className="verify"
+                        onClick={() => verifyKnowledge(item.id)}
+                        disabled={busy === `verify-${item.id}`}
+                      >
+                        {busy === `verify-${item.id}` ? "Verifying…" : "Verify & use"}
+                      </button>
+                    ) : null}
+                    <button
+                      onClick={() => removeKnowledge(item.id)}
+                      disabled={busy === `delete-${item.id}`}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
