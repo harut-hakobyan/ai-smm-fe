@@ -11,7 +11,8 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, ai-smm-prod, frontend]
     steps:
       - uses: actions/checkout@v4
 
@@ -29,29 +30,30 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Upload application
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USERNAME }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "app,lib,package.json,next-env.d.ts,next.config.ts,tsconfig.json,Dockerfile,docker-compose.production.yml,.dockerignore,.env.example"
-          target: "/srv/ai-smm/fe"
-          overwrite: true
+      - name: Sync application to production path
+        run: |
+          set -euo pipefail
+          target=/srv/ai-smm/fe
+          mkdir -p "$target"
+
+          for dir in app lib public; do
+            if [ -d "$dir" ]; then
+              mkdir -p "$target/$dir"
+              rsync -a --delete "$dir/" "$target/$dir/"
+            fi
+          done
+
+          for file in package.json package-lock.json next-env.d.ts next.config.ts tsconfig.json Dockerfile docker-compose.production.yml .dockerignore .env.example; do
+            if [ -f "$file" ]; then
+              install -m 0644 "$file" "$target/$file"
+            fi
+          done
 
       - name: Deploy container
-        uses: appleboy/ssh-action@v1.2.5
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USERNAME }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          port: ${{ secrets.SERVER_PORT || 22 }}
-          script_stop: true
-          script: |
-            set -euo pipefail
-            cd /srv/ai-smm/fe
-            docker compose -f docker-compose.production.yml build --pull
-            docker compose -f docker-compose.production.yml up -d --remove-orphans
-            docker compose -f docker-compose.production.yml ps
-            docker image prune -f
+        run: |
+          set -euo pipefail
+          cd /srv/ai-smm/fe
+          docker compose -f docker-compose.production.yml build --pull
+          docker compose -f docker-compose.production.yml up -d --remove-orphans
+          docker compose -f docker-compose.production.yml ps
+          docker image prune -f
