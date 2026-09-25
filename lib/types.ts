@@ -599,3 +599,24 @@ export type ConversationIntelligenceState = {
     uncertain_sends_auto_retry: boolean;
   };
 };
+
+
+export type BusinessKnowledgeItem = {
+  id: number;
+  kind: "fact" | "service" | "product" | "faq" | "offer" | "policy";
+  title: string;
+  content: string;
+  language: string | null;
+  metadata: Record<string, unknown> | null;
+  source_type: string;
+  source_url: string | null;
+  active: boolean;
+  verified_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export type BusinessKnowledgeState = {
+  items: BusinessKnowledgeItem[];
+  kinds: Array<BusinessKnowledgeItem["kind"]>;
+};

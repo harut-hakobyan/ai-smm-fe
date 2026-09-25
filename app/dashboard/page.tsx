@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -21,6 +21,12 @@ export default function DashboardPage() {
   const [approvalState, setApprovalState] = useState<ApprovalQueueState | null>(null);
   const [publisherState, setPublisherState] = useState<PublisherState | null>(null);
   const [conversationState, setConversationState] = useState<ConversationIntelligenceState | null>(null);
+  const [knowledgeState, setKnowledgeState] = useState<BusinessKnowledgeState | null>(null);
+  const [knowledgeKind, setKnowledgeKind] = useState<BusinessKnowledgeState["kinds"][number]>("fact");
+  const [knowledgeTitle, setKnowledgeTitle] = useState("");
+  const [knowledgeContent, setKnowledgeContent] = useState("");
+  const [knowledgeLanguage, setKnowledgeLanguage] = useState("");
+  const [knowledgeBusy, setKnowledgeBusy] = useState<number | "create" | null>(null);
   const [conversationBusy, setConversationBusy] = useState(false);
   const [replySendingId, setReplySendingId] = useState<number | null>(null);
   const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
@@ -59,6 +65,7 @@ export default function DashboardPage() {
 
     Promise.all([
       api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`),
+      api.get<{ data: BusinessKnowledgeState }>(`/api/v1/tenants/${selectedSlug}/business-knowledge`),
       api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
       api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
       api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
@@ -68,8 +75,9 @@ export default function DashboardPage() {
       api.get<{ data: PublisherState }>(`/api/v1/tenants/${selectedSlug}/publisher`),
       api.get<{ data: ConversationIntelligenceState }>(`/api/v1/tenants/${selectedSlug}/conversation-intelligence`),
     ])
-      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
+      .then(([tenantResponse, knowledgeResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
         setDetails(tenantResponse.data.data);
+        setKnowledgeState(knowledgeResponse.data.data);
         setConnections(connectionsResponse.data.data);
         setDirector(directorResponse.data.data);
         setDraftState(draftResponse.data.data);
@@ -127,6 +135,80 @@ export default function DashboardPage() {
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [instagram?.id, selectedSlug]);
+
+  async function loadKnowledge(): Promise<BusinessKnowledgeState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: BusinessKnowledgeState }>(
+      `/api/v1/tenants/${selectedSlug}/business-knowledge`,
+    );
+    setKnowledgeState(data.data);
+
+    return data.data;
+  }
+
+  async function createKnowledgeItem() {
+    if (!selectedSlug || !knowledgeTitle.trim() || !knowledgeContent.trim()) return;
+
+    setKnowledgeBusy("create");
+    setError("");
+
+    try {
+      await api.post(`/api/v1/tenants/${selectedSlug}/business-knowledge`, {
+        kind: knowledgeKind,
+        title: knowledgeTitle.trim(),
+        content: knowledgeContent.trim(),
+        language: knowledgeLanguage.trim() || null,
+        active: true,
+      });
+
+      setKnowledgeTitle("");
+      setKnowledgeContent("");
+      setKnowledgeLanguage("");
+      await loadKnowledge();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
+  }
+
+  async function setKnowledgeActive(itemId: number, active: boolean) {
+    if (!selectedSlug) return;
+
+    setKnowledgeBusy(itemId);
+    setError("");
+
+    try {
+      await api.put(
+        `/api/v1/tenants/${selectedSlug}/business-knowledge/${itemId}`,
+        { active },
+      );
+      await loadKnowledge();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
+  }
+
+  async function deleteKnowledgeItem(itemId: number) {
+    if (!selectedSlug) return;
+
+    setKnowledgeBusy(itemId);
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/business-knowledge/${itemId}`,
+      );
+      await loadKnowledge();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
+  }
 
   async function loadDirector(): Promise<DirectorState | null> {
     if (!selectedSlug) return null;
@@ -660,6 +742,7 @@ export default function DashboardPage() {
 
         <nav>
           <a className="active" href="#overview">Overview</a>
+          <a href="#knowledge">Knowledge</a>
           <a href="#agents">AI agents</a>
           <a href="#content">Content</a>
           <a href="#calendar">Calendar</a>
@@ -780,6 +863,117 @@ export default function DashboardPage() {
             ) : null}
           </section>
         ) : null}
+
+        <section className="knowledge-panel" id="knowledge">
+          <div className="knowledge-heading">
+            <div>
+              <p className="eyebrow">VERIFIED BUSINESS FACTS</p>
+              <h2>Business Knowledge Base</h2>
+              <p className="panel-copy">
+                This is the factual authority used by Director, Creator/Critic, and AI reply drafts.
+                Add only information the business owner confirms as true.
+              </p>
+            </div>
+            <span className="knowledge-count">
+              {(knowledgeState?.items.filter((item) => item.active).length ?? 0)} active
+            </span>
+          </div>
+
+          <div className="knowledge-form">
+            <select
+              value={knowledgeKind}
+              onChange={(event) =>
+                setKnowledgeKind(event.target.value as BusinessKnowledgeState["kinds"][number])
+              }
+            >
+              {(knowledgeState?.kinds ?? ["fact", "service", "product", "faq", "offer", "policy"]).map(
+                (kind) => <option value={kind} key={kind}>{kind}</option>,
+              )}
+            </select>
+
+            <input
+              value={knowledgeTitle}
+              onChange={(event) => setKnowledgeTitle(event.target.value)}
+              placeholder="Title, e.g. Private tours"
+              maxLength={191}
+            />
+
+            <input
+              value={knowledgeLanguage}
+              onChange={(event) => setKnowledgeLanguage(event.target.value)}
+              placeholder="Language (optional), e.g. en"
+              maxLength={16}
+            />
+
+            <textarea
+              value={knowledgeContent}
+              onChange={(event) => setKnowledgeContent(event.target.value)}
+              placeholder="Verified fact. Example: Private tours are available with an individual driver and guide. Do not add a price unless the price is confirmed."
+              maxLength={5000}
+              rows={4}
+            />
+
+            <button
+              className="knowledge-add"
+              onClick={createKnowledgeItem}
+              disabled={
+                knowledgeBusy === "create" ||
+                !knowledgeTitle.trim() ||
+                !knowledgeContent.trim()
+              }
+            >
+              {knowledgeBusy === "create" ? "Saving…" : "Add verified knowledge"}
+            </button>
+          </div>
+
+          <div className="knowledge-list">
+            {(knowledgeState?.items ?? []).map((item) => (
+              <article
+                className={`knowledge-item ${item.active ? "" : "knowledge-item-disabled"}`}
+                key={item.id}
+              >
+                <div className="knowledge-item-head">
+                  <div>
+                    <span>{item.kind}{item.language ? ` · ${item.language.toUpperCase()}` : ""}</span>
+                    <strong>{item.title}</strong>
+                  </div>
+                  <span>{item.active ? "VERIFIED · ACTIVE" : "INACTIVE"}</span>
+                </div>
+                <p>{item.content}</p>
+                <div className="knowledge-item-actions">
+                  <button
+                    onClick={() => setKnowledgeActive(item.id, !item.active)}
+                    disabled={knowledgeBusy === item.id}
+                  >
+                    {item.active ? "Disable" : "Enable"}
+                  </button>
+                  <button
+                    className="knowledge-delete"
+                    onClick={() => deleteKnowledgeItem(item.id)}
+                    disabled={knowledgeBusy === item.id}
+                  >
+                    Delete
+                  </button>
+                  <small>
+                    {item.verified_at
+                      ? `Verified ${new Date(item.verified_at).toLocaleString()}`
+                      : "Not verified"}
+                  </small>
+                </div>
+              </article>
+            ))}
+
+            {!knowledgeState?.items.length ? (
+              <div className="empty-knowledge-state">
+                <strong>No verified business knowledge yet</strong>
+                <p>
+                  Add services, products, prices, FAQs, offers, policies, and operational facts before
+                  asking AI to make concrete business claims.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
 
         <section className="panel-grid">
           <article className="panel director-panel" id="agents">
