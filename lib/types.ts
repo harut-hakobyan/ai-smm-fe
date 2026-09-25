@@ -659,6 +659,9 @@ export type AutopilotCapabilities = {
   global_publishing_enabled: boolean;
   tenant_publishing_enabled: boolean;
   openai_configured: boolean;
+  autopilot_ready?: boolean;
+  required_autopilot_stages?: string[];
+  missing_autopilot_stages?: string[];
   content_generation?: {
     photo_generation_available: boolean;
     reel_generation_available: boolean;
