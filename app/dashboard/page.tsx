@@ -25,6 +25,7 @@ const AGENT_STAGES = [
   ["Trend Intelligence", "trend_intelligence"],
   ["Reel Intelligence", "reel_intelligence"],
   ["Conversation Intelligence", "conversation_intelligence"],
+  ["Reply Draft Agent", "reply_drafts"],
   ["Creator", "creator"],
   ["Critic", "critic"],
   ["Calendar Planner", "calendar"],
