@@ -2783,3 +2783,56 @@ input:focus, select:focus { border-color: var(--accent); }
   font-size:10px;
   line-height:1.45;
 }
+
+
+/* Real dashboard routes */
+.dashboard-section-hidden {
+  display: none !important;
+}
+.sidebar nav a.active {
+  color: var(--accent);
+  border-color: rgba(141,255,180,.22);
+  background: rgba(141,255,180,.055);
+}
+
+/* Media seasonal intelligence */
+.media-seasonality {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px;
+  border: 1px solid rgba(255,207,142,.14);
+  border-radius: 9px;
+  background: rgba(255,207,142,.025);
+}
+.media-seasonality > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.media-seasonality strong {
+  color: #ffcf8e;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.media-seasonality > div:first-child > span,
+.media-seasonality small {
+  color: var(--muted);
+  font-size: 9px;
+  text-transform: capitalize;
+}
+.media-season-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.media-season-chips span {
+  padding: 4px 6px;
+  border: 1px solid rgba(255,207,142,.14);
+  border-radius: 999px;
+  color: #e5d5bd;
+  font-size: 8px;
+  text-transform: capitalize;
+}
