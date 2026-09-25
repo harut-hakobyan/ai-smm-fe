@@ -300,3 +300,81 @@ export type ContentCalendarState = {
     planned_at: string | null;
   }>;
 };
+
+
+export type VisualReview = {
+  id: number;
+  status: "approved" | "needs_revision" | "rejected";
+  score: number;
+  brief_alignment_score: number;
+  factual_visual_safety_score: number;
+  brand_fit_score: number;
+  platform_fit_score: number;
+  text_safety_score: number;
+  rationale: string;
+  issues: string[];
+  suggestions: string[];
+};
+
+export type VisualAsset = {
+  id: number;
+  tenant_id: number;
+  visual_generation_run_id: number;
+  calendar_item_id: number;
+  social_content_draft_id: number;
+  asset_group_uuid: string;
+  supersedes_asset_id: number | null;
+  version: number;
+  status: "generated" | "approved" | "needs_revision" | "rejected";
+  asset_type: "image";
+  purpose: "post_image" | "carousel_cover" | "reel_cover";
+  mime_type: string;
+  width: number | null;
+  height: number | null;
+  bytes: number | null;
+  model: string;
+  generated_at: string | null;
+  approved_at: string | null;
+  file_url: string;
+  draft: {
+    id: number;
+    headline: string;
+    content_type: "photo" | "carousel" | "reel";
+    language: string;
+  } | null;
+  review: VisualReview | null;
+  created_at: string | null;
+};
+
+export type VisualGenerationRun = {
+  id: number;
+  tenant_id: number;
+  calendar_plan_id: number;
+  status: "queued" | "running" | "completed" | "failed";
+  request: Record<string, unknown> | null;
+  result: {
+    assets?: number;
+    approved?: number;
+    needs_revision?: number;
+    rejected?: number;
+    latest_asset_ids?: number[];
+  } | null;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type VisualAssetState = {
+  shadow_mode: boolean;
+  publishing_allowed: boolean;
+  enabled: boolean;
+  image_model: string;
+  quality: string;
+  latest_generation_run: VisualGenerationRun | null;
+  groups: Array<{
+    asset_group_uuid: string;
+    latest: VisualAsset | null;
+    versions: VisualAsset[];
+  }>;
+};

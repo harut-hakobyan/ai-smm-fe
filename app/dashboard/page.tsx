@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, errorMessage } from "@/lib/api";
-import type { ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
+import { API_BASE_URL, api, errorMessage } from "@/lib/api";
+import type { ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -17,9 +17,11 @@ export default function DashboardPage() {
   const [director, setDirector] = useState<DirectorState | null>(null);
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
+  const [visualState, setVisualState] = useState<VisualAssetState | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
   const [planningCalendar, setPlanningCalendar] = useState(false);
+  const [generatingVisuals, setGeneratingVisuals] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -51,13 +53,15 @@ export default function DashboardPage() {
       api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
       api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
       api.get<{ data: ContentCalendarState }>(`/api/v1/tenants/${selectedSlug}/content-calendar`),
+      api.get<{ data: VisualAssetState }>(`/api/v1/tenants/${selectedSlug}/visual-assets`),
     ])
-      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse]) => {
+      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse]) => {
         setDetails(tenantResponse.data.data);
         setConnections(connectionsResponse.data.data);
         setDirector(directorResponse.data.data);
         setDraftState(draftResponse.data.data);
         setCalendarState(calendarResponse.data.data);
+        setVisualState(visualResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -73,6 +77,18 @@ export default function DashboardPage() {
     ) ?? null,
     [connections],
   );
+
+  const visualByCalendarItem = useMemo(() => {
+    const map = new Map<number, VisualAsset>();
+
+    for (const group of visualState?.groups ?? []) {
+      if (group.latest) {
+        map.set(group.latest.calendar_item_id, group.latest);
+      }
+    }
+
+    return map;
+  }, [visualState]);
 
   useEffect(() => {
     if (!selectedSlug || !instagram) {
@@ -226,6 +242,52 @@ export default function DashboardPage() {
     }
   }
 
+  async function loadVisualAssets(): Promise<VisualAssetState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: VisualAssetState }>(
+      `/api/v1/tenants/${selectedSlug}/visual-assets`,
+    );
+    setVisualState(data.data);
+
+    return data.data;
+  }
+
+  async function generateVisuals() {
+    if (!selectedSlug || !calendarState?.active_plan) return;
+
+    setGeneratingVisuals(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: VisualGenerationRun }>(
+        `/api/v1/tenants/${selectedSlug}/visual-assets/generate`,
+      );
+      const runId = data.data.id;
+
+      for (let attempt = 0; attempt < 360; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        const state = await loadVisualAssets();
+        const latest = state?.latest_generation_run;
+
+        if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
+          if (latest.status === "failed") {
+            setError(latest.error || "Visual Creator/Critic pipeline failed without an error message.");
+          }
+          break;
+        }
+
+        if (attempt === 359) {
+          setError("Visual generation polling timed out. The background job may still be running.");
+        }
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setGeneratingVisuals(false);
+    }
+  }
+
   async function connectInstagram() {
     if (!selectedSlug) return;
 
@@ -347,6 +409,7 @@ export default function DashboardPage() {
           <a href="#agents">AI agents</a>
           <a href="#content">Content</a>
           <a href="#calendar">Calendar</a>
+          <a href="#visuals">Visuals</a>
           <a href="#analytics">Analytics</a>
           <a href="#connections">Connections</a>
         </nav>
@@ -478,6 +541,9 @@ export default function DashboardPage() {
                 { name: "Learning", status: "installed", mode: "performance_patterns" },
                 { name: "Creator", status: "installed", mode: "draft_only" },
                 { name: "Critic", status: "installed", mode: "quality_gate" },
+                { name: "Calendar Planner", status: "installed", mode: "evidence_schedule" },
+                { name: "Visual Creator", status: "installed", mode: "asset_draft" },
+                { name: "Visual Critic", status: "installed", mode: "visual_quality_gate" },
                 { name: "Publisher", status: "disabled", mode: "safety_lock" },
               ]).map((agent) => (
                 <div className="agent-row" key={agent.name}>
@@ -859,12 +925,22 @@ export default function DashboardPage() {
               <p className="calendar-rationale">{calendarState.active_plan.rationale}</p>
 
               <div className="calendar-timeline">
-                {calendarState.active_plan.items.map((item) => (
+                {calendarState.active_plan.items.map((item) => {
+                  const visual = visualByCalendarItem.get(item.id);
+
+                  return (
                   <article className="calendar-item" key={item.id}>
                     <div className="calendar-time">
                       <span>Slot {item.sequence}</span>
                       <strong>{item.planned_for_local || "Time unavailable"}</strong>
                       <small>{calendarState.active_plan?.timezone}</small>
+                      {visual ? (
+                        <img
+                          className="calendar-visual-thumb"
+                          src={`${API_BASE_URL}${visual.file_url}`}
+                          alt={visual.draft?.headline || "Generated visual draft"}
+                        />
+                      ) : null}
                     </div>
 
                     <div className="calendar-item-body">
@@ -898,7 +974,8 @@ export default function DashboardPage() {
                       <p className="calendar-slot-rationale">{item.rationale}</p>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
 
               {calendarState.recent_plans.length > 1 ? (
@@ -927,6 +1004,155 @@ export default function DashboardPage() {
               </p>
             </div>
           )}
+        </section>
+
+        <section className="visual-panel" id="visuals">
+          <div className="visual-heading">
+            <div>
+              <p className="eyebrow">VISUAL CREATOR + VISUAL CRITIC</p>
+              <h2>Private asset library</h2>
+              <p className="panel-copy">
+                Generate a real tenant-private primary visual for each approved calendar draft, then review the
+                exact generated image for factual safety, composition, brand fit, Instagram fit and accidental text.
+              </p>
+            </div>
+            <div className="visual-actions">
+              <span className="shadow-badge">Private draft assets · publishing locked</span>
+              <button
+                className="director-run-button"
+                onClick={generateVisuals}
+                disabled={
+                  generatingVisuals ||
+                  !visualState?.enabled ||
+                  !calendarState?.active_plan
+                }
+              >
+                {generatingVisuals ||
+                ["queued", "running"].includes(visualState?.latest_generation_run?.status || "")
+                  ? "Generating + reviewing…"
+                  : "Generate Visuals"}
+              </button>
+            </div>
+          </div>
+
+          <div className="visual-model-strip">
+            <span>
+              Image model <strong>{visualState?.image_model || "Not loaded"}</strong>
+            </span>
+            <span>
+              Quality <strong>{visualState?.quality || "—"}</strong>
+            </span>
+            <span>
+              Mode <strong>private / draft only</strong>
+            </span>
+          </div>
+
+          {visualState?.latest_generation_run ? (
+            <div className="draft-run-summary">
+              <span>
+                Latest visual pipeline: <strong>{visualState.latest_generation_run.status}</strong>
+              </span>
+              {visualState.latest_generation_run.result ? (
+                <>
+                  <span>
+                    Approved <strong>{visualState.latest_generation_run.result.approved ?? 0}</strong>
+                  </span>
+                  <span>
+                    Needs revision <strong>{visualState.latest_generation_run.result.needs_revision ?? 0}</strong>
+                  </span>
+                  <span>
+                    Rejected <strong>{visualState.latest_generation_run.result.rejected ?? 0}</strong>
+                  </span>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {visualState?.latest_generation_run?.error ? (
+            <p className="inline-error">{visualState.latest_generation_run.error}</p>
+          ) : null}
+
+          <div className="visual-grid">
+            {(visualState?.groups ?? []).map((group) => {
+              const asset = group.latest;
+              if (!asset) return null;
+
+              return (
+                <article className="visual-card" key={group.asset_group_uuid}>
+                  <div className="visual-preview-wrap">
+                    <img
+                      className="visual-preview"
+                      src={`${API_BASE_URL}${asset.file_url}`}
+                      alt={asset.draft?.headline || "Generated visual draft"}
+                    />
+                    <span className={`visual-status visual-status-${asset.status}`}>
+                      {asset.status.replaceAll("_", " ")}
+                    </span>
+                  </div>
+
+                  <div className="visual-card-body">
+                    <span className="visual-purpose">
+                      {asset.purpose.replaceAll("_", " ")} · v{asset.version}
+                    </span>
+                    <h3>{asset.draft?.headline || "Visual asset"}</h3>
+                    <p className="panel-copy">
+                      {asset.width && asset.height ? `${asset.width}×${asset.height}` : "Image"} ·{" "}
+                      {asset.draft?.language?.toUpperCase() || "—"} · {asset.draft?.content_type || "image"}
+                    </p>
+
+                    {asset.review ? (
+                      <div className="visual-review">
+                        <div className="critic-box-head">
+                          <strong>Visual Critic</strong>
+                          <span>{asset.review.score}/100</span>
+                        </div>
+                        <div className="critic-scores">
+                          <span>Brief {asset.review.brief_alignment_score}</span>
+                          <span>Facts {asset.review.factual_visual_safety_score}</span>
+                          <span>Brand {asset.review.brand_fit_score}</span>
+                          <span>Instagram {asset.review.platform_fit_score}</span>
+                          <span>Text {asset.review.text_safety_score}</span>
+                        </div>
+                        <p>{asset.review.rationale}</p>
+                        {asset.review.issues.length ? (
+                          <ul>
+                            {asset.review.issues.slice(0, 4).map((issue) => <li key={issue}>{issue}</li>)}
+                          </ul>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    <details className="version-history">
+                      <summary>
+                        Visual history · {group.versions.length} version{group.versions.length === 1 ? "" : "s"}
+                      </summary>
+                      <div>
+                        {group.versions.map((version) => (
+                          <div className="version-row" key={version.id}>
+                            <span>v{version.version}</span>
+                            <strong>{version.status.replaceAll("_", " ")}</strong>
+                            <small>{version.purpose.replaceAll("_", " ")}</small>
+                            {version.review ? <em>{version.review.score}/100</em> : null}
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  </div>
+                </article>
+              );
+            })}
+
+            {!visualState?.groups.length ? (
+              <div className="empty-visual-state">
+                <strong>No generated visual assets yet</strong>
+                <p>
+                  Plan the calendar, then Generate Visuals. Photo drafts receive a feed image; carousel and Reel
+                  drafts receive a primary cover/key visual in this milestone. Full multi-slide and video assembly
+                  stays separate from publishing.
+                </p>
+              </div>
+            ) : null}
+          </div>
         </section>
       </section>
     </main>
