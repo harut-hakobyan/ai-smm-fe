@@ -10,6 +10,7 @@ export type BusinessProfile = {
   languages: string[] | null;
   goals: string[] | null;
   brand_tone: string | null;
+  ai_instructions: string | null;
 };
 
 export type Tenant = {
