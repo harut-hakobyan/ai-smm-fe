@@ -153,6 +153,8 @@ export type DirectorRun = {
 };
 
 export type DirectorState = {
+  mode?: string;
+  capabilities?: AutopilotCapabilities;
   shadow_mode: boolean;
   configured: boolean;
   enabled: boolean;
@@ -166,7 +168,7 @@ export type DirectorState = {
   };
   agents: Array<{
     name: string;
-    status: "installed" | "pending" | "disabled";
+    status: "installed" | "enabled" | "pending" | "disabled" | "manual";
     mode: string | null;
   }>;
 };
@@ -385,7 +387,7 @@ export type VisualAssetState = {
 
 export type ApprovalHistoryEvent = {
   id: number;
-  action: "approved" | "changes_requested" | "rejected";
+  action: "approved" | "auto_approved" | "changes_requested" | "rejected";
   from_status: string | null;
   to_status: string;
   comment: string | null;
@@ -633,4 +635,71 @@ export type BusinessKnowledgeState = {
   items: BusinessKnowledgeItem[];
   kinds: Array<BusinessKnowledgeItem["kind"]>;
   website: string | null;
+};
+
+
+export type AutopilotCapabilities = {
+  mode: "manual" | "draft" | "approval" | "autopilot";
+  autopilot_enabled: boolean;
+  approval_mode: string;
+  human_approval_required: boolean;
+  automatic_approval_allowed: boolean;
+  approved_publishing_allowed: boolean;
+  automatic_publishing_allowed: boolean;
+  global_publishing_enabled: boolean;
+  tenant_publishing_enabled: boolean;
+  openai_configured: boolean;
+  content_generation?: {
+    photo_generation_available: boolean;
+    reel_generation_available: boolean;
+    usable_reel_sources: number;
+    carousel_generation_available: boolean;
+    generatable_content_types: string[];
+  };
+  instagram?: {
+    connected: boolean;
+    username: string | null;
+    token_present: boolean;
+    token_valid: boolean;
+    publish_scope_granted: boolean;
+    sync_ready: boolean;
+  };
+  stages: Record<string, boolean>;
+  stop_after: string;
+  safety: Record<string, boolean>;
+};
+
+export type AutopilotStep = {
+  id: number;
+  sequence: number;
+  stage: string;
+  status: "pending" | "running" | "completed" | "skipped" | "failed";
+  attempt: number;
+  request: Record<string, unknown>;
+  result: Record<string, unknown>;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+};
+
+export type AutopilotRun = {
+  id: number;
+  uuid: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  trigger: string;
+  mode: string;
+  capability_snapshot: AutopilotCapabilities | Record<string, unknown>;
+  request: Record<string, unknown>;
+  result: Record<string, unknown>;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+  steps: AutopilotStep[];
+};
+
+export type AutopilotStatus = {
+  capabilities: AutopilotCapabilities;
+  latest_run: AutopilotRun | null;
+  recent_runs: AutopilotRun[];
 };
