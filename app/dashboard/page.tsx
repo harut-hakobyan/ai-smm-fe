@@ -1616,8 +1616,20 @@ export default function DashboardPage() {
                   </div>
 
                   {asset.analysis ? (
-                    <div className="media-analysis">
-                      <p>{asset.analysis.summary || "AI analysis completed."}</p>
+                    <details className="media-analysis-disclosure">
+                      <summary>
+                        <div className="media-analysis-summary-copy">
+                          <strong>AI analysis</strong>
+                          <small>
+                            {asset.analysis.domain_summary ||
+                              asset.analysis.summary ||
+                              "Analysis completed."}
+                          </small>
+                        </div>
+                        <span className="media-analysis-expand" aria-hidden="true" />
+                      </summary>
+                      <div className="media-analysis">
+                        <p>{asset.analysis.summary || "AI analysis completed."}</p>
                       <div className="media-analysis-tags">
                         {(asset.analysis.tags ?? []).slice(0, 6).map((tag) => (
                           <span key={tag}>{tag}</span>
@@ -1702,6 +1714,7 @@ export default function DashboardPage() {
                         ) : null}
                       </div>
                     </div>
+                    </details>
                   ) : (
                     <div className="media-analysis-pending">
                       {asset.ai_enabled
