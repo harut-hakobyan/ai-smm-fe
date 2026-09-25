@@ -167,3 +167,75 @@ export type DirectorState = {
     mode: string | null;
   }>;
 };
+
+
+export type ContentReview = {
+  id: number;
+  status: "approved" | "needs_revision" | "rejected";
+  score: number;
+  factual_safety_score: number;
+  brand_fit_score: number;
+  language_quality_score: number;
+  repetition_safety_score: number;
+  rationale: string;
+  issues: string[];
+  suggestions: string[];
+};
+
+export type ContentDraft = {
+  id: number;
+  tenant_id: number;
+  smm_director_run_id: number;
+  generation_run_id: number;
+  draft_group_uuid: string;
+  supersedes_draft_id: number | null;
+  version: number;
+  status: "draft" | "approved" | "needs_revision" | "rejected";
+  language: string;
+  content_type: "photo" | "carousel" | "reel";
+  funnel_stage: string | null;
+  target_audience: string | null;
+  content_pillar: string | null;
+  angle: string | null;
+  hook: string | null;
+  headline: string;
+  caption: string;
+  cta: string | null;
+  hashtags: string[];
+  visual_brief: string | null;
+  approved_at: string | null;
+  review: ContentReview | null;
+  created_at: string | null;
+};
+
+export type ContentGenerationRun = {
+  id: number;
+  tenant_id: number;
+  smm_director_run_id: number;
+  status: "queued" | "running" | "completed" | "failed";
+  request: Record<string, unknown> | null;
+  result: {
+    groups?: number;
+    approved?: number;
+    needs_revision?: number;
+    rejected?: number;
+    latest_draft_ids?: number[];
+  } | null;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type ContentDraftState = {
+  shadow_mode: boolean;
+  publishing_allowed: boolean;
+  creator_enabled: boolean;
+  critic_enabled: boolean;
+  latest_generation_run: ContentGenerationRun | null;
+  groups: Array<{
+    draft_group_uuid: string;
+    latest: ContentDraft | null;
+    versions: ContentDraft[];
+  }>;
+};

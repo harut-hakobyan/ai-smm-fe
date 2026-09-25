@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
-import type { DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
+import type { ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -15,7 +15,9 @@ export default function DashboardPage() {
   const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
   const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
   const [director, setDirector] = useState<DirectorState | null>(null);
+  const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
+  const [generatingDrafts, setGeneratingDrafts] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -45,11 +47,13 @@ export default function DashboardPage() {
       api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`),
       api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
       api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
+      api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
     ])
-      .then(([tenantResponse, connectionsResponse, directorResponse]) => {
+      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse]) => {
         setDetails(tenantResponse.data.data);
         setConnections(connectionsResponse.data.data);
         setDirector(directorResponse.data.data);
+        setDraftState(draftResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -131,6 +135,52 @@ export default function DashboardPage() {
       setError(errorMessage(caught));
     } finally {
       setRunningDirector(false);
+    }
+  }
+
+  async function loadDrafts(): Promise<ContentDraftState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ContentDraftState }>(
+      `/api/v1/tenants/${selectedSlug}/content-drafts`,
+    );
+    setDraftState(data.data);
+
+    return data.data;
+  }
+
+  async function generateDrafts() {
+    if (!selectedSlug || director?.latest_run?.status !== "completed") return;
+
+    setGeneratingDrafts(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: ContentGenerationRun }>(
+        `/api/v1/tenants/${selectedSlug}/content-drafts/generate`,
+      );
+      const runId = data.data.id;
+
+      for (let attempt = 0; attempt < 140; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        const state = await loadDrafts();
+        const latest = state?.latest_generation_run;
+
+        if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
+          if (latest.status === "failed") {
+            setError(latest.error || "Creator/Critic pipeline failed without an error message.");
+          }
+          break;
+        }
+
+        if (attempt === 139) {
+          setError("Draft generation polling timed out. The background job may still be running.");
+        }
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setGeneratingDrafts(false);
     }
   }
 
@@ -384,8 +434,8 @@ export default function DashboardPage() {
                 { name: "SMM Director", status: "installed", mode: "shadow" },
                 { name: "Strategist", status: "installed", mode: "director_strategy" },
                 { name: "Learning", status: "installed", mode: "performance_patterns" },
-                { name: "Creator", status: "pending", mode: null },
-                { name: "Critic", status: "pending", mode: null },
+                { name: "Creator", status: "installed", mode: "draft_only" },
+                { name: "Critic", status: "installed", mode: "quality_gate" },
                 { name: "Publisher", status: "disabled", mode: "safety_lock" },
               ]).map((agent) => (
                 <div className="agent-row" key={agent.name}>
@@ -566,6 +616,154 @@ export default function DashboardPage() {
               </div>
             ) : null}
           </article>
+        </section>
+
+        <section className="content-draft-panel" id="content">
+          <div className="content-draft-heading">
+            <div>
+              <p className="eyebrow">CREATOR + CRITIC</p>
+              <h2>Tenant draft library</h2>
+              <p className="panel-copy">
+                Three strategy-driven drafts are generated, quality-reviewed, and revised once when needed.
+                Nothing here can publish.
+              </p>
+            </div>
+            <div className="draft-heading-actions">
+              <span className="shadow-badge">Draft only · publishing locked</span>
+              <button
+                className="director-run-button"
+                onClick={generateDrafts}
+                disabled={
+                  generatingDrafts ||
+                  !draftState?.creator_enabled ||
+                  !draftState?.critic_enabled ||
+                  director?.latest_run?.status !== "completed"
+                }
+              >
+                {generatingDrafts ||
+                ["queued", "running"].includes(draftState?.latest_generation_run?.status || "")
+                  ? "Creator + Critic running…"
+                  : "Generate Drafts"}
+              </button>
+            </div>
+          </div>
+
+          {draftState?.latest_generation_run ? (
+            <div className="draft-run-summary">
+              <span>
+                Latest pipeline: <strong>{draftState.latest_generation_run.status}</strong>
+              </span>
+              {draftState.latest_generation_run.result ? (
+                <>
+                  <span>
+                    Approved <strong>{draftState.latest_generation_run.result.approved ?? 0}</strong>
+                  </span>
+                  <span>
+                    Needs revision <strong>{draftState.latest_generation_run.result.needs_revision ?? 0}</strong>
+                  </span>
+                  <span>
+                    Rejected <strong>{draftState.latest_generation_run.result.rejected ?? 0}</strong>
+                  </span>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {draftState?.latest_generation_run?.error ? (
+            <p className="inline-error">{draftState.latest_generation_run.error}</p>
+          ) : null}
+
+          <div className="draft-grid">
+            {(draftState?.groups ?? []).map((group) => {
+              const draft = group.latest;
+              if (!draft) return null;
+
+              return (
+                <article className="draft-card" key={group.draft_group_uuid}>
+                  <div className="draft-card-head">
+                    <div>
+                      <span>
+                        {draft.language.toUpperCase()} · {draft.content_type} · {draft.funnel_stage || "strategy"}
+                      </span>
+                      <h3>{draft.headline}</h3>
+                    </div>
+                    <span className={`draft-status draft-status-${draft.status}`}>
+                      {draft.status.replaceAll("_", " ")}
+                    </span>
+                  </div>
+
+                  <p className="draft-hook">{draft.hook}</p>
+                  <p className="draft-caption">{draft.caption}</p>
+
+                  {draft.cta ? (
+                    <div className="draft-field">
+                      <span>CTA</span>
+                      <p>{draft.cta}</p>
+                    </div>
+                  ) : null}
+
+                  {draft.visual_brief ? (
+                    <div className="draft-field">
+                      <span>Visual brief</span>
+                      <p>{draft.visual_brief}</p>
+                    </div>
+                  ) : null}
+
+                  {draft.hashtags.length ? (
+                    <div className="draft-hashtags">
+                      {draft.hashtags.map((tag) => <span key={tag}>{tag}</span>)}
+                    </div>
+                  ) : null}
+
+                  {draft.review ? (
+                    <div className="critic-box">
+                      <div className="critic-box-head">
+                        <strong>Critic review</strong>
+                        <span>{draft.review.score}/100</span>
+                      </div>
+                      <div className="critic-scores">
+                        <span>Facts {draft.review.factual_safety_score}</span>
+                        <span>Brand {draft.review.brand_fit_score}</span>
+                        <span>Language {draft.review.language_quality_score}</span>
+                        <span>Freshness {draft.review.repetition_safety_score}</span>
+                      </div>
+                      <p>{draft.review.rationale}</p>
+                      {draft.review.issues.length ? (
+                        <ul>
+                          {draft.review.issues.slice(0, 4).map((issue) => <li key={issue}>{issue}</li>)}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <details className="version-history">
+                    <summary>
+                      Version history · {group.versions.length} version{group.versions.length === 1 ? "" : "s"}
+                    </summary>
+                    <div>
+                      {group.versions.map((version) => (
+                        <div className="version-row" key={version.id}>
+                          <span>v{version.version}</span>
+                          <strong>{version.status.replaceAll("_", " ")}</strong>
+                          <small>{version.headline}</small>
+                          {version.review ? <em>{version.review.score}/100</em> : null}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                </article>
+              );
+            })}
+
+            {!draftState?.groups.length ? (
+              <div className="empty-draft-state">
+                <strong>No drafts yet</strong>
+                <p>
+                  Run the Shadow Director first, then Generate Drafts. Creator and Critic stay read-only.
+                </p>
+              </div>
+            ) : null}
+          </div>
         </section>
       </section>
     </main>
