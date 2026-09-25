@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
-import type { ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
+import type { ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -16,8 +16,10 @@ export default function DashboardPage() {
   const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
   const [director, setDirector] = useState<DirectorState | null>(null);
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
+  const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
+  const [planningCalendar, setPlanningCalendar] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -48,12 +50,14 @@ export default function DashboardPage() {
       api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
       api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
       api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
+      api.get<{ data: ContentCalendarState }>(`/api/v1/tenants/${selectedSlug}/content-calendar`),
     ])
-      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse]) => {
+      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse]) => {
         setDetails(tenantResponse.data.data);
         setConnections(connectionsResponse.data.data);
         setDirector(directorResponse.data.data);
         setDraftState(draftResponse.data.data);
+        setCalendarState(calendarResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -181,6 +185,44 @@ export default function DashboardPage() {
       setError(errorMessage(caught));
     } finally {
       setGeneratingDrafts(false);
+    }
+  }
+
+  async function loadCalendar(): Promise<ContentCalendarState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ContentCalendarState }>(
+      `/api/v1/tenants/${selectedSlug}/content-calendar`,
+    );
+    setCalendarState(data.data);
+
+    return data.data;
+  }
+
+  async function planCalendar() {
+    if (!selectedSlug) return;
+
+    setPlanningCalendar(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: ContentCalendarPlan }>(
+        `/api/v1/tenants/${selectedSlug}/content-calendar/plan`,
+        { force: false },
+      );
+
+      setCalendarState((current) => ({
+        shadow_mode: true,
+        publishing_allowed: false,
+        active_plan: data.data,
+        recent_plans: current?.recent_plans ?? [],
+      }));
+
+      await loadCalendar();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPlanningCalendar(false);
     }
   }
 
@@ -764,6 +806,127 @@ export default function DashboardPage() {
               </div>
             ) : null}
           </div>
+        </section>
+
+        <section className="calendar-panel" id="calendar">
+          <div className="calendar-heading">
+            <div>
+              <p className="eyebrow">CONTENT CALENDAR</p>
+              <h2>7-day evidence plan</h2>
+              <p className="panel-copy">
+                Critic-approved drafts are placed into suggested local-time slots using learned Instagram timing
+                evidence when available and conservative baseline spacing otherwise.
+              </p>
+            </div>
+            <div className="calendar-actions">
+              <span className="shadow-badge">Suggested only · not scheduled on Instagram</span>
+              <button
+                className="director-run-button"
+                onClick={planCalendar}
+                disabled={
+                  planningCalendar ||
+                  !(draftState?.groups ?? []).some((group) => group.latest?.status === "approved")
+                }
+              >
+                {planningCalendar ? "Planning…" : calendarState?.active_plan ? "Refresh Calendar" : "Plan Calendar"}
+              </button>
+            </div>
+          </div>
+
+          {calendarState?.active_plan ? (
+            <>
+              <div className="calendar-summary-grid">
+                <div>
+                  <span>Timezone</span>
+                  <strong>{calendarState.active_plan.timezone}</strong>
+                </div>
+                <div>
+                  <span>Director target</span>
+                  <strong>{calendarState.active_plan.recommended_posts_per_week} / week</strong>
+                </div>
+                <div>
+                  <span>Approved drafts placed</span>
+                  <strong>{calendarState.active_plan.planned_items}</strong>
+                </div>
+                <div>
+                  <span>Schedule confidence</span>
+                  <strong className={`calendar-confidence calendar-confidence-${calendarState.active_plan.confidence}`}>
+                    {calendarState.active_plan.confidence}
+                  </strong>
+                </div>
+              </div>
+
+              <p className="calendar-rationale">{calendarState.active_plan.rationale}</p>
+
+              <div className="calendar-timeline">
+                {calendarState.active_plan.items.map((item) => (
+                  <article className="calendar-item" key={item.id}>
+                    <div className="calendar-time">
+                      <span>Slot {item.sequence}</span>
+                      <strong>{item.planned_for_local || "Time unavailable"}</strong>
+                      <small>{calendarState.active_plan?.timezone}</small>
+                    </div>
+
+                    <div className="calendar-item-body">
+                      <div className="calendar-item-meta">
+                        <span className={`slot-source slot-source-${item.slot_source}`}>
+                          {item.slot_source === "learned" ? "Learned timing" : "Baseline timing"}
+                        </span>
+                        <span>{item.slot_confidence} confidence</span>
+                        {item.draft ? (
+                          <>
+                            <span>{item.draft.language.toUpperCase()}</span>
+                            <span>{item.draft.content_type}</span>
+                            {item.draft.review_score != null ? <span>Critic {item.draft.review_score}/100</span> : null}
+                          </>
+                        ) : null}
+                      </div>
+
+                      {item.draft ? (
+                        <>
+                          <h3>{item.draft.headline}</h3>
+                          {item.draft.hook ? <p className="calendar-hook">{item.draft.hook}</p> : null}
+                          <div className="calendar-draft-link">
+                            <span>Draft v{item.draft.version}</span>
+                            <span>{item.draft.content_pillar || item.draft.funnel_stage || "strategy direction"}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="panel-copy">Draft unavailable.</p>
+                      )}
+
+                      <p className="calendar-slot-rationale">{item.rationale}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {calendarState.recent_plans.length > 1 ? (
+                <details className="calendar-history">
+                  <summary>Plan history · {calendarState.recent_plans.length} recent versions</summary>
+                  <div>
+                    {calendarState.recent_plans.map((plan) => (
+                      <div className="calendar-history-row" key={plan.id}>
+                        <span>#{plan.id}</span>
+                        <strong>{plan.status}</strong>
+                        <span>{plan.starts_on} → {plan.ends_on}</span>
+                        <span>{plan.planned_items} items</span>
+                        <span>{plan.confidence} confidence</span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
+            </>
+          ) : (
+            <div className="empty-calendar-state">
+              <strong>No calendar plan yet</strong>
+              <p>
+                Generate Critic-approved drafts first, then plan the next seven days. The calendar remains
+                recommendation-only until publishing is explicitly enabled in a later milestone.
+              </p>
+            </div>
+          )}
         </section>
       </section>
     </main>

@@ -239,3 +239,64 @@ export type ContentDraftState = {
     versions: ContentDraft[];
   }>;
 };
+
+
+export type ContentCalendarItem = {
+  id: number;
+  sequence: number;
+  planned_for: string | null;
+  planned_for_local: string | null;
+  status: "suggested";
+  slot_source: "learned" | "baseline";
+  slot_confidence: "low" | "medium" | "high";
+  rationale: string;
+  evidence: Record<string, unknown>;
+  draft: {
+    id: number;
+    draft_group_uuid: string;
+    version: number;
+    status: string;
+    language: string;
+    content_type: "photo" | "carousel" | "reel";
+    funnel_stage: string | null;
+    content_pillar: string | null;
+    headline: string;
+    hook: string | null;
+    caption: string;
+    visual_brief: string | null;
+    review_score: number | null;
+  } | null;
+};
+
+export type ContentCalendarPlan = {
+  id: number;
+  tenant_id: number;
+  smm_director_run_id: number | null;
+  generation_run_id: number | null;
+  status: "active" | "superseded";
+  timezone: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  recommended_posts_per_week: number;
+  planned_items: number;
+  confidence: "low" | "medium" | "high";
+  rationale: string;
+  evidence: Record<string, unknown>;
+  planned_at: string | null;
+  items: ContentCalendarItem[];
+};
+
+export type ContentCalendarState = {
+  shadow_mode: boolean;
+  publishing_allowed: boolean;
+  active_plan: ContentCalendarPlan | null;
+  recent_plans: Array<{
+    id: number;
+    status: string;
+    confidence: string;
+    starts_on: string | null;
+    ends_on: string | null;
+    planned_items: number;
+    planned_at: string | null;
+  }>;
+};
