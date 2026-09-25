@@ -334,7 +334,7 @@ export type VisualAsset = {
   version: number;
   status: "generated" | "approved" | "needs_revision" | "rejected";
   asset_type: "image" | "video";
-  purpose: "post_image" | "carousel_cover" | "reel_cover" | "reel";
+  purpose: "post_image" | "carousel_cover" | "carousel_slide" | "reel_cover" | "reel";
   mime_type: string;
   width: number | null;
   height: number | null;
@@ -502,6 +502,7 @@ export type PublisherState = {
   publish_scope_granted: boolean;
   photo_ready: number;
   reel_ready?: number;
+  carousel_ready?: number;
   supported_ready?: number;
   unsupported_ready: number;
   due_now: number;
