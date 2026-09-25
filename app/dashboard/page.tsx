@@ -3,16 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, errorMessage } from "@/lib/api";
-import type {
-  AutopilotRun,
-  AutopilotStatus,
-  InstagramPerformance,
-  MeResponse,
-  SocialConnection,
-  SocialMediaItem,
-  Tenant,
-} from "@/lib/types";
+import { API_BASE_URL, api, errorMessage } from "@/lib/api";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -26,22 +18,6 @@ const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   publisher_ready: "Publisher ready",
 };
 
-const AGENT_STAGES = [
-  ["SMM Director", "director"],
-  ["Campaign Planner", "campaign_planner"],
-  ["Learning", "learning"],
-  ["Trend Intelligence", "trend_intelligence"],
-  ["Reel Intelligence", "reel_intelligence"],
-  ["Creator", "creator"],
-  ["Critic", "critic"],
-  ["Calendar Planner", "calendar"],
-  ["Visual / Reel Creator", "visual_creator"],
-  ["Visual / Reel Critic", "visual_critic"],
-  ["Experiment Agent", "experiments"],
-  ["Approval Gate", "approval_gate"],
-  ["Publisher", "publisher"],
-] as const;
-
 export default function DashboardPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse["data"] | null>(null);
@@ -50,9 +26,34 @@ export default function DashboardPage() {
   const [connections, setConnections] = useState<SocialConnection[]>([]);
   const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
   const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
+  const [director, setDirector] = useState<DirectorState | null>(null);
+  const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
+  const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
+  const [visualState, setVisualState] = useState<VisualAssetState | null>(null);
+  const [approvalState, setApprovalState] = useState<ApprovalQueueState | null>(null);
+  const [publisherState, setPublisherState] = useState<PublisherState | null>(null);
   const [autopilotStatus, setAutopilotStatus] = useState<AutopilotStatus | null>(null);
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
+  const [conversationState, setConversationState] = useState<ConversationIntelligenceState | null>(null);
+  const [knowledgeState, setKnowledgeState] = useState<BusinessKnowledgeState | null>(null);
+  const [knowledgeKind, setKnowledgeKind] = useState<BusinessKnowledgeState["kinds"][number]>("fact");
+  const [knowledgeTitle, setKnowledgeTitle] = useState("");
+  const [knowledgeContent, setKnowledgeContent] = useState("");
+  const [knowledgeLanguage, setKnowledgeLanguage] = useState("");
+  const [knowledgeBusy, setKnowledgeBusy] = useState<number | "create" | "import" | null>(null);
+  const [knowledgeMessage, setKnowledgeMessage] = useState("");
+  const [conversationBusy, setConversationBusy] = useState(false);
+  const [replySendingId, setReplySendingId] = useState<number | null>(null);
+  const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
+  const [publisherBusy, setPublisherBusy] = useState(false);
+  const [publisherRetryId, setPublisherRetryId] = useState<number | null>(null);
+  const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
+  const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
+  const [runningDirector, setRunningDirector] = useState(false);
+  const [generatingDrafts, setGeneratingDrafts] = useState(false);
+  const [planningCalendar, setPlanningCalendar] = useState(false);
+  const [generatingVisuals, setGeneratingVisuals] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -80,11 +81,27 @@ export default function DashboardPage() {
 
     Promise.all([
       api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`),
+      api.get<{ data: BusinessKnowledgeState }>(`/api/v1/tenants/${selectedSlug}/business-knowledge`),
       api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
+      api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
+      api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
+      api.get<{ data: ContentCalendarState }>(`/api/v1/tenants/${selectedSlug}/content-calendar`),
+      api.get<{ data: VisualAssetState }>(`/api/v1/tenants/${selectedSlug}/visual-assets`),
+      api.get<{ data: ApprovalQueueState }>(`/api/v1/tenants/${selectedSlug}/approval-queue`),
+      api.get<{ data: PublisherState }>(`/api/v1/tenants/${selectedSlug}/publisher`),
+      api.get<{ data: ConversationIntelligenceState }>(`/api/v1/tenants/${selectedSlug}/conversation-intelligence`),
     ])
-      .then(([tenantResponse, connectionsResponse]) => {
+      .then(([tenantResponse, knowledgeResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
         setDetails(tenantResponse.data.data);
+        setKnowledgeState(knowledgeResponse.data.data);
         setConnections(connectionsResponse.data.data);
+        setDirector(directorResponse.data.data);
+        setDraftState(draftResponse.data.data);
+        setCalendarState(calendarResponse.data.data);
+        setVisualState(visualResponse.data.data);
+        setApprovalState(approvalResponse.data.data);
+        setPublisherState(publisherResponse.data.data);
+        setConversationState(conversationResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -112,7 +129,6 @@ export default function DashboardPage() {
     return () => window.clearInterval(timer);
   }, [selectedSlug, autopilotStatus?.latest_run?.status]);
 
-
   const selected = useMemo(
     () => me?.tenants.find((tenant) => tenant.slug === selectedSlug) ?? null,
     [me, selectedSlug],
@@ -124,6 +140,18 @@ export default function DashboardPage() {
     ) ?? null,
     [connections],
   );
+
+  const visualByCalendarItem = useMemo(() => {
+    const map = new Map<number, VisualAsset>();
+
+    for (const group of visualState?.groups ?? []) {
+      if (group.latest) {
+        map.set(group.latest.calendar_item_id, group.latest);
+      }
+    }
+
+    return map;
+  }, [visualState]);
 
   useEffect(() => {
     if (!selectedSlug || !instagram) {
@@ -172,10 +200,10 @@ export default function DashboardPage() {
         `/api/v1/tenants/${selectedSlug}/autopilot/run`,
       );
 
-      setAutopilotStatus((current) => current
-        ? { ...current, latest_run: data.data }
-        : current);
-      setAutopilotMessage("Autopilot cycle queued. Progress is saved after every stage.");
+      setAutopilotStatus((currentStatus) =>
+        currentStatus ? { ...currentStatus, latest_run: data.data } : currentStatus,
+      );
+      setAutopilotMessage("Autopilot cycle queued. Every completed stage is saved.");
       await loadAutopilot();
     } catch (caught) {
       setError(errorMessage(caught));
@@ -196,10 +224,10 @@ export default function DashboardPage() {
         `/api/v1/tenants/${selectedSlug}/autopilot/${run.id}/resume`,
       );
 
-      setAutopilotStatus((current) => current
-        ? { ...current, latest_run: data.data }
-        : current);
-      setAutopilotMessage("Failed cycle resumed from its saved checkpoint.");
+      setAutopilotStatus((currentStatus) =>
+        currentStatus ? { ...currentStatus, latest_run: data.data } : currentStatus,
+      );
+      setAutopilotMessage("Autopilot resumed from the failed checkpoint.");
       await loadAutopilot();
     } catch (caught) {
       setError(errorMessage(caught));
@@ -207,6 +235,528 @@ export default function DashboardPage() {
       setAutopilotAction(false);
     }
   }
+
+  async function loadKnowledge(): Promise<BusinessKnowledgeState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: BusinessKnowledgeState }>(
+      `/api/v1/tenants/${selectedSlug}/business-knowledge`,
+    );
+    setKnowledgeState(data.data);
+
+    return data.data;
+  }
+
+  async function importWebsiteKnowledge() {
+    if (!selectedSlug || !knowledgeState?.website) return;
+
+    setKnowledgeBusy("import");
+    setKnowledgeMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{
+        data: {
+          website: string;
+          pages_discovered: number;
+          pages_scanned: number;
+          candidates_created: number;
+          candidates_updated: number;
+          verified_preserved: number;
+          errors: Array<{ url: string; error: string }>;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/business-knowledge/import-website`);
+
+      await loadKnowledge();
+      setKnowledgeMessage(
+        `Scanned ${data.data.pages_scanned} page(s) · ` +
+        `${data.data.candidates_created} new candidate(s) · ` +
+        `${data.data.candidates_updated} refreshed · ` +
+        `${data.data.verified_preserved} verified item(s) preserved.`,
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
+  }
+
+  async function createKnowledgeItem() {
+    if (!selectedSlug || !knowledgeTitle.trim() || !knowledgeContent.trim()) return;
+
+    setKnowledgeBusy("create");
+    setError("");
+
+    try {
+      await api.post(`/api/v1/tenants/${selectedSlug}/business-knowledge`, {
+        kind: knowledgeKind,
+        title: knowledgeTitle.trim(),
+        content: knowledgeContent.trim(),
+        language: knowledgeLanguage.trim() || null,
+        active: true,
+      });
+
+      setKnowledgeTitle("");
+      setKnowledgeContent("");
+      setKnowledgeLanguage("");
+      await loadKnowledge();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
+  }
+
+  async function setKnowledgeActive(itemId: number, active: boolean) {
+    if (!selectedSlug) return;
+
+    setKnowledgeBusy(itemId);
+    setError("");
+
+    try {
+      await api.put(
+        `/api/v1/tenants/${selectedSlug}/business-knowledge/${itemId}`,
+        { active },
+      );
+      await loadKnowledge();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
+  }
+
+  async function deleteKnowledgeItem(itemId: number) {
+    if (!selectedSlug) return;
+
+    setKnowledgeBusy(itemId);
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/business-knowledge/${itemId}`,
+      );
+      await loadKnowledge();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
+  }
+
+  async function loadDirector(): Promise<DirectorState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: DirectorState }>(
+      `/api/v1/tenants/${selectedSlug}/director`,
+    );
+    setDirector(data.data);
+
+    return data.data;
+  }
+
+  async function runDirector() {
+    if (!selectedSlug || !director?.configured || !director.enabled) return;
+
+    setRunningDirector(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: DirectorRun }>(
+        `/api/v1/tenants/${selectedSlug}/director/run`,
+      );
+      const runId = data.data.id;
+
+      for (let attempt = 0; attempt < 70; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        const state = await loadDirector();
+        const latest = state?.latest_run;
+
+        if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
+          if (latest.status === "failed") {
+            setError(latest.error || "Director run failed without an error message.");
+          }
+          break;
+        }
+
+        if (attempt === 69) {
+          setError("Director polling timed out. The background job may still be running.");
+        }
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setRunningDirector(false);
+    }
+  }
+
+  async function loadDrafts(): Promise<ContentDraftState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ContentDraftState }>(
+      `/api/v1/tenants/${selectedSlug}/content-drafts`,
+    );
+    setDraftState(data.data);
+
+    return data.data;
+  }
+
+  async function generateDrafts() {
+    if (!selectedSlug || director?.latest_run?.status !== "completed") return;
+
+    setGeneratingDrafts(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: ContentGenerationRun }>(
+        `/api/v1/tenants/${selectedSlug}/content-drafts/generate`,
+      );
+      const runId = data.data.id;
+
+      for (let attempt = 0; attempt < 140; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        const state = await loadDrafts();
+        const latest = state?.latest_generation_run;
+
+        if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
+          if (latest.status === "failed") {
+            setError(latest.error || "Creator/Critic pipeline failed without an error message.");
+          }
+          break;
+        }
+
+        if (attempt === 139) {
+          setError("Draft generation polling timed out. The background job may still be running.");
+        }
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setGeneratingDrafts(false);
+    }
+  }
+
+  async function loadCalendar(): Promise<ContentCalendarState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ContentCalendarState }>(
+      `/api/v1/tenants/${selectedSlug}/content-calendar`,
+    );
+    setCalendarState(data.data);
+
+    return data.data;
+  }
+
+  async function planCalendar() {
+    if (!selectedSlug) return;
+
+    setPlanningCalendar(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: ContentCalendarPlan }>(
+        `/api/v1/tenants/${selectedSlug}/content-calendar/plan`,
+        { force: false },
+      );
+
+      setCalendarState((current) => ({
+        shadow_mode: true,
+        publishing_allowed: false,
+        active_plan: data.data,
+        recent_plans: current?.recent_plans ?? [],
+      }));
+
+      await loadCalendar();
+      await loadApprovalQueue();
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPlanningCalendar(false);
+    }
+  }
+
+  async function loadConversation(): Promise<ConversationIntelligenceState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ConversationIntelligenceState }>(
+      `/api/v1/tenants/${selectedSlug}/conversation-intelligence`,
+    );
+    setConversationState(data.data);
+
+    return data.data;
+  }
+
+  async function setConversationSetting(
+    key: "conversation_intelligence_enabled" | "reply_drafts_enabled" | "reply_sending_enabled",
+    enabled: boolean,
+  ) {
+    if (!selectedSlug) return;
+
+    setConversationBusy(true);
+    setError("");
+
+    try {
+      const { data } = await api.put<{
+        data: {
+          autopilot_enabled: boolean;
+          publishing_enabled: boolean;
+          conversation_intelligence_enabled: boolean;
+          reply_drafts_enabled: boolean;
+          reply_sending_enabled: boolean;
+          approval_mode: string;
+          default_languages: string[] | null;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/settings`, {
+        [key]: enabled,
+      });
+
+      setDetails((current) =>
+        current ? { ...current, settings: data.data } : current,
+      );
+      await loadConversation();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setConversationBusy(false);
+    }
+  }
+
+  async function copyWebhookUrl() {
+    if (!conversationState?.webhook.callback_url) return;
+
+    try {
+      await navigator.clipboard.writeText(conversationState.webhook.callback_url);
+      setSyncMessage("Webhook callback copied.");
+      window.setTimeout(() => setSyncMessage(""), 2500);
+    } catch {
+      setError("Could not copy the webhook URL.");
+    }
+  }
+
+  async function sendConversationReply(eventId: number) {
+    if (!selectedSlug || !conversationState?.reply_sending.active) return;
+
+    const event = conversationState.recent_events.find((candidate) => candidate.id === eventId);
+    const fallback = event?.reply_draft?.body ?? "";
+    const body = (replyEdits[eventId] ?? fallback).trim();
+
+    if (!body) {
+      setError("Reply text is required before sending.");
+      return;
+    }
+
+    setReplySendingId(eventId);
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/conversation-intelligence/${eventId}/reply/send`,
+        { body },
+      );
+      await loadConversation();
+      setReplyEdits((current) => {
+        const next = { ...current };
+        delete next[eventId];
+        return next;
+      });
+    } catch (caught) {
+      setError(errorMessage(caught));
+      await loadConversation().catch(() => undefined);
+    } finally {
+      setReplySendingId(null);
+    }
+  }
+
+  async function loadPublisher(): Promise<PublisherState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: PublisherState }>(
+      `/api/v1/tenants/${selectedSlug}/publisher`,
+    );
+    setPublisherState(data.data);
+
+    return data.data;
+  }
+
+  async function setTenantPublishing(enabled: boolean) {
+    if (!selectedSlug) return;
+
+    setPublisherBusy(true);
+    setError("");
+
+    try {
+      const { data } = await api.put<{
+        data: {
+          autopilot_enabled: boolean;
+          publishing_enabled: boolean;
+          conversation_intelligence_enabled: boolean;
+          reply_drafts_enabled: boolean;
+          reply_sending_enabled: boolean;
+          approval_mode: string;
+          default_languages: string[] | null;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/settings`, {
+        publishing_enabled: enabled,
+      });
+
+      setDetails((current) =>
+        current ? { ...current, settings: data.data } : current,
+      );
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherBusy(false);
+    }
+  }
+
+  async function retryPublication(publicationId: number) {
+    if (!selectedSlug) return;
+
+    setPublisherRetryId(publicationId);
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/publisher/${publicationId}/retry`,
+      );
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherRetryId(null);
+    }
+  }
+
+  async function loadApprovalQueue(): Promise<ApprovalQueueState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ApprovalQueueState }>(
+      `/api/v1/tenants/${selectedSlug}/approval-queue`,
+    );
+    setApprovalState(data.data);
+
+    return data.data;
+  }
+
+  async function approvalAction(
+    itemId: number,
+    action: "approve" | "request-changes" | "reject",
+  ) {
+    if (!selectedSlug) return;
+
+    const item = approvalState?.items.find((candidate) => candidate.id === itemId);
+    if (!item) return;
+
+    setApprovalBusyItem(itemId);
+    setError("");
+
+    try {
+      if (action === "approve") {
+        if (!item.draft || !item.recommended_visual) {
+          setError("This calendar item needs an approved text draft and approved visual before human approval.");
+          return;
+        }
+
+        await api.post(
+          `/api/v1/tenants/${selectedSlug}/approval-queue/${itemId}/approve`,
+          {
+            draft_id: item.draft.id,
+            visual_asset_id: item.recommended_visual.id,
+            comment: approvalComments[itemId]?.trim() || null,
+          },
+        );
+      } else {
+        const comment = approvalComments[itemId]?.trim() || "";
+        if (comment.length < 3) {
+          setError("Add a short approval comment before requesting changes or rejecting.");
+          return;
+        }
+
+        await api.post(
+          `/api/v1/tenants/${selectedSlug}/approval-queue/${itemId}/${action}`,
+          { comment },
+        );
+      }
+
+      setApprovalComments((current) => ({ ...current, [itemId]: "" }));
+      await loadApprovalQueue();
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setApprovalBusyItem(null);
+    }
+  }
+
+  async function loadVisualAssets(): Promise<VisualAssetState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: VisualAssetState }>(
+      `/api/v1/tenants/${selectedSlug}/visual-assets`,
+    );
+    setVisualState(data.data);
+
+    return data.data;
+  }
+
+  async function generateVisuals() {
+    if (!selectedSlug || !calendarState?.active_plan) return;
+
+    setGeneratingVisuals(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: VisualGenerationRun }>(
+        `/api/v1/tenants/${selectedSlug}/visual-assets/generate`,
+      );
+      const runId = data.data.id;
+
+      for (let attempt = 0; attempt < 360; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        const state = await loadVisualAssets();
+        const latest = state?.latest_generation_run;
+
+        if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
+          if (latest.status === "failed") {
+            setError(latest.error || "Visual Creator/Critic pipeline failed without an error message.");
+          } else {
+            await loadApprovalQueue();
+          }
+          break;
+        }
+
+        if (attempt === 359) {
+          setError("Visual generation polling timed out. The background job may still be running.");
+        }
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setGeneratingVisuals(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedSlug || !conversationState?.enabled) return;
+
+    const timer = window.setInterval(() => {
+      loadConversation().catch((caught) => setError(errorMessage(caught)));
+    }, 15000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, conversationState?.enabled]);
+
+  useEffect(() => {
+    if (!selectedSlug || !publisherState?.publishing_active) return;
+
+    const timer = window.setInterval(() => {
+      loadPublisher().catch((caught) => setError(errorMessage(caught)));
+    }, 15000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, publisherState?.publishing_active]);
 
   async function connectInstagram() {
     if (!selectedSlug) return;
@@ -327,9 +877,14 @@ export default function DashboardPage() {
         <nav>
           <a className="active" href="#overview">Overview</a>
           <a href="#autopilot">Autopilot</a>
+          <a href="#knowledge">Knowledge</a>
           <a href="#agents">AI agents</a>
           <a href="#content">Content</a>
           <a href="#calendar">Calendar</a>
+          <a href="#visuals">Visuals</a>
+          <a href="#approval">Approval</a>
+          <a href="#publisher">Publisher</a>
+          <a href="#inbox">Inbox</a>
           <a href="#analytics">Analytics</a>
           <a href="#connections">Connections</a>
         </nav>
@@ -357,27 +912,40 @@ export default function DashboardPage() {
         <section className="metric-grid" id="overview">
           <article className="metric-card">
             <span>Operating mode</span>
-            <strong>{autopilotStatus?.capabilities.mode || (settings?.autopilot_enabled ? "enabled" : "manual")}</strong>
-            <p>{autopilotStatus?.capabilities.stop_after
-              ? `Pipeline stops at: ${autopilotStatus.capabilities.stop_after.replaceAll("_", " ")}.`
-              : "Autopilot state is loading."}</p>
-          </article>
-          <article className="metric-card">
-            <span>Publishing</span>
-            <strong>{autopilotStatus?.capabilities.approved_publishing_allowed ? "READY" : "BLOCKED"}</strong>
+            <strong>
+              {autopilotStatus?.capabilities.mode ||
+                (settings?.autopilot_enabled ? "enabled" : "manual")}
+            </strong>
             <p>
-              {autopilotStatus?.capabilities.automatic_publishing_allowed
-                ? "Automatic publishing is allowed for approved supported content."
-                : "Global, tenant, token, or permission safety checks are blocking automatic publishing."}
+              {autopilotStatus?.capabilities.stop_after
+                ? `Pipeline stops at ${autopilotStatus.capabilities.stop_after.replaceAll("_", " ")}.`
+                : "Autopilot state is loading."}
             </p>
           </article>
           <article className="metric-card">
-            <span>Reel generation</span>
-            <strong>{autopilotStatus?.capabilities.content_generation?.reel_generation_available ? "READY" : "NO SOURCE VIDEO"}</strong>
+            <span>Publishing</span>
+            <strong>
+              {autopilotStatus?.capabilities.approved_publishing_allowed ? "READY" : "BLOCKED"}
+            </strong>
             <p>
-              {autopilotStatus?.capabilities.content_generation
-                ? `${autopilotStatus.capabilities.content_generation.usable_reel_sources} usable source video(s).`
-                : "Media capability is loading."}
+              {autopilotStatus?.capabilities.automatic_publishing_allowed
+                ? "Automatic publishing is allowed for approved photo/Reel content."
+                : "Publishing safety switches, token state, or permissions are blocking automatic publishing."}
+            </p>
+          </article>
+          <article className="metric-card">
+            <span>Approval mode</span>
+            <strong>
+              {(autopilotStatus?.capabilities.approval_mode ||
+                settings?.approval_mode ||
+                "approval_required").replaceAll("_", " ")}
+            </strong>
+            <p>
+              {autopilotStatus?.capabilities.human_approval_required
+                ? "Human approval is required before publishing."
+                : autopilotStatus?.capabilities.automatic_approval_allowed
+                  ? "Autopilot may lock Critic-approved versions automatically."
+                  : "The pipeline stops before approval."}
             </p>
           </article>
         </section>
@@ -388,13 +956,15 @@ export default function DashboardPage() {
               <p className="eyebrow">RESUMABLE ORCHESTRATION</p>
               <h2>Autopilot pipeline</h2>
               <p className="panel-copy">
-                Every stage is persisted separately. If an AI request fails or times out, completed stages stay saved and the same run can resume from the failed checkpoint.
+                Every stage is persisted separately. If a GPT request fails or times out, completed stages stay saved and the same run resumes from the failed checkpoint.
               </p>
             </div>
+
             <div className="autopilot-actions">
               <span className={`run-badge run-${autopilotStatus?.latest_run?.status || "idle"}`}>
                 {autopilotStatus?.latest_run?.status || "idle"}
               </span>
+
               {autopilotStatus?.latest_run?.status === "failed" ? (
                 <button
                   className="button ghost"
@@ -423,7 +993,7 @@ export default function DashboardPage() {
 
           {!autopilotStatus?.capabilities.autopilot_enabled ? (
             <div className="autopilot-notice">
-              Autopilot is disabled for this tenant. Enable it in tenant settings before starting an automatic cycle.
+              Autopilot is disabled for this tenant. Manual Director, Creator, Calendar, Visual, Approval, and Publisher controls below remain available.
             </div>
           ) : null}
 
@@ -444,15 +1014,13 @@ export default function DashboardPage() {
               <strong>{autopilotStatus?.latest_run ? `#${autopilotStatus.latest_run.id}` : "—"}</strong>
             </div>
             <div>
-              <span>Started</span>
+              <span>Reel sources</span>
               <strong>
-                {autopilotStatus?.latest_run?.started_at
-                  ? new Date(autopilotStatus.latest_run.started_at).toLocaleString()
-                  : "—"}
+                {autopilotStatus?.capabilities.content_generation?.usable_reel_sources ?? 0}
               </strong>
             </div>
             <div>
-              <span>Completed stages</span>
+              <span>Saved stages</span>
               <strong>
                 {autopilotStatus?.latest_run
                   ? `${autopilotStatus.latest_run.steps.filter((step) => ["completed", "skipped"].includes(step.status)).length}/${autopilotStatus.latest_run.steps.length}`
@@ -462,18 +1030,19 @@ export default function DashboardPage() {
           </div>
 
           <div className="autopilot-steps">
-            {(autopilotStatus?.latest_run?.steps || Object.keys(AUTOPILOT_STAGE_LABELS).map((stage, index) => ({
-              id: index,
-              sequence: (index + 1) * 10,
-              stage,
-              status: "pending" as const,
-              attempt: 0,
-              request: {},
-              result: {},
-              error: null,
-              started_at: null,
-              completed_at: null,
-            }))).map((step) => (
+            {(autopilotStatus?.latest_run?.steps ||
+              Object.keys(AUTOPILOT_STAGE_LABELS).map((stage, index) => ({
+                id: index,
+                sequence: (index + 1) * 10,
+                stage,
+                status: "pending" as const,
+                attempt: 0,
+                request: {},
+                result: {},
+                error: null,
+                started_at: null,
+                completed_at: null,
+              }))).map((step) => (
               <article className={`autopilot-step step-${step.status}`} key={step.id || step.stage}>
                 <div className="step-index">{String(step.sequence / 10).padStart(2, "0")}</div>
                 <div className="step-copy">
@@ -568,29 +1137,286 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
+        <section className="knowledge-panel" id="knowledge">
+          <div className="knowledge-heading">
+            <div>
+              <p className="eyebrow">VERIFIED BUSINESS FACTS</p>
+              <h2>Business Knowledge Base</h2>
+              <p className="panel-copy">
+                This is the factual authority used by Director, Creator/Critic, and AI reply drafts.
+                Add only information the business owner confirms as true.
+              </p>
+            </div>
+            <div className="knowledge-heading-actions">
+              <span className="knowledge-count">
+                {(knowledgeState?.items.filter((item) => item.active).length ?? 0)} active
+              </span>
+              {knowledgeState?.website ? (
+                <button
+                  className="knowledge-import"
+                  onClick={importWebsiteKnowledge}
+                  disabled={knowledgeBusy === "import"}
+                >
+                  {knowledgeBusy === "import" ? "Importing…" : "Import website candidates"}
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {knowledgeState?.website ? (
+            <div className="knowledge-import-note">
+              <div>
+                <strong>Website source</strong>
+                <a href={knowledgeState.website} target="_blank" rel="noreferrer">
+                  {knowledgeState.website}
+                </a>
+              </div>
+              <p>
+                Imported pages are unverified and inactive until you review and explicitly verify them.
+              </p>
+              {knowledgeMessage ? <small>{knowledgeMessage}</small> : null}
+            </div>
+          ) : (
+            <div className="knowledge-import-note">
+              <strong>Instagram-first workspace</strong>
+              <p>No website is required. Add owner-confirmed facts manually below.</p>
+            </div>
+          )}
+
+          <div className="knowledge-form">
+            <select
+              value={knowledgeKind}
+              onChange={(event) =>
+                setKnowledgeKind(event.target.value as BusinessKnowledgeState["kinds"][number])
+              }
+            >
+              {(knowledgeState?.kinds ?? ["fact", "service", "product", "faq", "offer", "policy"]).map(
+                (kind) => <option value={kind} key={kind}>{kind}</option>,
+              )}
+            </select>
+
+            <input
+              value={knowledgeTitle}
+              onChange={(event) => setKnowledgeTitle(event.target.value)}
+              placeholder="Title, e.g. Private tours"
+              maxLength={191}
+            />
+
+            <input
+              value={knowledgeLanguage}
+              onChange={(event) => setKnowledgeLanguage(event.target.value)}
+              placeholder="Language (optional), e.g. en"
+              maxLength={16}
+            />
+
+            <textarea
+              value={knowledgeContent}
+              onChange={(event) => setKnowledgeContent(event.target.value)}
+              placeholder="Verified fact. Example: Private tours are available with an individual driver and guide. Do not add a price unless the price is confirmed."
+              maxLength={5000}
+              rows={4}
+            />
+
+            <button
+              className="knowledge-add"
+              onClick={createKnowledgeItem}
+              disabled={
+                knowledgeBusy === "create" ||
+                !knowledgeTitle.trim() ||
+                !knowledgeContent.trim()
+              }
+            >
+              {knowledgeBusy === "create" ? "Saving…" : "Add verified knowledge"}
+            </button>
+          </div>
+
+          <div className="knowledge-list">
+            {(knowledgeState?.items ?? []).map((item) => (
+              <article
+                className={`knowledge-item ${item.active ? "" : "knowledge-item-disabled"}`}
+                key={item.id}
+              >
+                <div className="knowledge-item-head">
+                  <div>
+                    <span>{item.kind}{item.language ? ` · ${item.language.toUpperCase()}` : ""}</span>
+                    <strong>{item.title}</strong>
+                  </div>
+                  <span>
+                    {item.active
+                      ? "VERIFIED · ACTIVE"
+                      : item.verified_at
+                        ? "VERIFIED · INACTIVE"
+                        : "NEEDS REVIEW"}
+                  </span>
+                </div>
+                <p>{item.content}</p>
+                {item.source_url ? (
+                  <a
+                    className="knowledge-source-link"
+                    href={item.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Source: {item.source_url}
+                  </a>
+                ) : null}
+                <div className="knowledge-item-actions">
+                  <button
+                    onClick={() => setKnowledgeActive(item.id, !item.active)}
+                    disabled={knowledgeBusy === item.id}
+                  >
+                    {item.active
+                      ? "Disable"
+                      : item.verified_at
+                        ? "Enable"
+                        : "Verify & use"}
+                  </button>
+                  <button
+                    className="knowledge-delete"
+                    onClick={() => deleteKnowledgeItem(item.id)}
+                    disabled={knowledgeBusy === item.id}
+                  >
+                    Delete
+                  </button>
+                  <small>
+                    {item.verified_at
+                      ? `Verified ${new Date(item.verified_at).toLocaleString()}`
+                      : "Not verified"}
+                  </small>
+                </div>
+              </article>
+            ))}
+
+            {!knowledgeState?.items.length ? (
+              <div className="empty-knowledge-state">
+                <strong>No business knowledge yet</strong>
+                <p>
+                  {knowledgeState?.website
+                    ? "Import website candidates or add owner-confirmed facts manually. Imported candidates stay untrusted until you verify them."
+                    : "Add services, products, prices, FAQs, offers, policies, and operational facts before asking AI to make concrete business claims."}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
         <section className="panel-grid">
-          <article className="panel" id="agents">
+          <article className="panel director-panel" id="agents">
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">LIVE CAPABILITIES</p>
+                <p className="eyebrow">
+                  {(director?.mode || (director?.shadow_mode ? "advisory" : "active")).toUpperCase()} MODE
+                </p>
                 <h2>AI agent team</h2>
               </div>
               <span className="crown">♛</span>
             </div>
-            <div className="agent-list">
-              {AGENT_STAGES.map(([agent, stage]) => {
-                const enabled = autopilotStatus?.capabilities.stages?.[stage] === true;
 
-                return (
-                  <div className="agent-row" key={stage}>
-                    <span>{agent}</span>
-                    <em className={enabled ? "agent-enabled" : "agent-disabled"}>
-                      {enabled ? "Enabled" : "Disabled / unavailable"}
-                    </em>
-                  </div>
-                );
-              })}
+            <div className="agent-list">
+              {(director?.agents ?? [
+                { name: "SMM Director", status: "installed", mode: "shadow" },
+                { name: "Strategist", status: "installed", mode: "director_strategy" },
+                { name: "Learning", status: "installed", mode: "performance_patterns" },
+                { name: "Creator", status: "installed", mode: "draft_only" },
+                { name: "Critic", status: "installed", mode: "quality_gate" },
+                { name: "Calendar Planner", status: "installed", mode: "evidence_schedule" },
+                { name: "Visual Creator", status: "installed", mode: "asset_draft" },
+                { name: "Visual Critic", status: "installed", mode: "visual_quality_gate" },
+                { name: "Approval Gate", status: "installed", mode: "human_approval" },
+                { name: "Publisher", status: "disabled", mode: "safety_lock" },
+              ]).map((agent) => (
+                <div className="agent-row" key={agent.name}>
+                  <span>{agent.name}</span>
+                  <em className={["installed", "enabled"].includes(agent.status) ? "agent-ready" : ""}>
+                    {["installed", "enabled"].includes(agent.status)
+                      ? agent.mode?.replaceAll("_", " ") || "enabled"
+                      : agent.status === "disabled"
+                        ? "Disabled / unavailable"
+                        : agent.status === "manual"
+                          ? "Manual"
+                          : "Next milestone"}
+                  </em>
+                </div>
+              ))}
             </div>
+
+            <div className="director-controls">
+              <div>
+                <strong>Director · {director?.model || "GPT"}</strong>
+                <p className="panel-copy">
+                  {director?.configured
+                    ? `Learning: ${director.learning.patterns} patterns · ${director.learning.reliable_patterns} reliable`
+                    : "OpenAI API key is not configured on this isolated server yet."}
+                </p>
+              </div>
+              <button
+                className="director-run-button"
+                onClick={runDirector}
+                disabled={
+                  runningDirector ||
+                  !director?.configured ||
+                  !director.enabled ||
+                  !instagram
+                }
+              >
+                {runningDirector ||
+                ["queued", "starting", "running"].includes(director?.latest_run?.status || "")
+                  ? "Director running…"
+                  : "Run Shadow Director"}
+              </button>
+            </div>
+
+            {director?.latest_run ? (
+              <div className="director-output">
+                <div className="director-output-head">
+                  <span>Latest run</span>
+                  <strong>{director.latest_run.status}</strong>
+                  {director.latest_run.result?.confidence ? (
+                    <em>{director.latest_run.result.confidence} confidence</em>
+                  ) : null}
+                </div>
+
+                {director.latest_run.error ? (
+                  <p className="inline-error">{director.latest_run.error}</p>
+                ) : null}
+
+                {director.latest_run.result ? (
+                  <>
+                    <p className="director-summary">{director.latest_run.result.summary}</p>
+
+                    <div className="director-cadence">
+                      <span>7-day cadence</span>
+                      <strong>
+                        {director.latest_run.result.schedule_guidance.recommended_posts_per_week} posts ·{" "}
+                        {director.latest_run.result.schedule_guidance.cadence}
+                      </strong>
+                      <small>
+                        {director.latest_run.result.schedule_guidance.preferred_formats.join(" · ")}
+                      </small>
+                    </div>
+
+                    <div className="director-recommendations">
+                      {director.latest_run.result.recommendations.map((recommendation, index) => (
+                        <div className="director-recommendation" key={`${recommendation.angle}-${index}`}>
+                          <span>
+                            {recommendation.language.toUpperCase()} · {recommendation.content_type} ·{" "}
+                            {recommendation.funnel_stage}
+                          </span>
+                          <strong>{recommendation.angle}</strong>
+                          <p>{recommendation.rationale}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="panel-copy">
+                    {director.latest_run.status === "failed"
+                      ? "The Director run failed. See the error above."
+                      : "The queued Director is reviewing this tenant's business profile, Instagram evidence and learning patterns."}
+                  </p>
+                )}
+              </div>
+            ) : null}
           </article>
 
           <article className="panel" id="connections">
@@ -679,6 +1505,1070 @@ export default function DashboardPage() {
               </div>
             ) : null}
           </article>
+        </section>
+
+        <section className="content-draft-panel" id="content">
+          <div className="content-draft-heading">
+            <div>
+              <p className="eyebrow">CREATOR + CRITIC</p>
+              <h2>Tenant draft library</h2>
+              <p className="panel-copy">
+                Three strategy-driven drafts are generated, quality-reviewed, and revised once when needed.
+                Nothing here can publish.
+              </p>
+            </div>
+            <div className="draft-heading-actions">
+              <span className="shadow-badge">Draft only · publishing locked</span>
+              <button
+                className="director-run-button"
+                onClick={generateDrafts}
+                disabled={
+                  generatingDrafts ||
+                  !draftState?.creator_enabled ||
+                  !draftState?.critic_enabled ||
+                  director?.latest_run?.status !== "completed"
+                }
+              >
+                {generatingDrafts ||
+                ["queued", "running"].includes(draftState?.latest_generation_run?.status || "")
+                  ? "Creator + Critic running…"
+                  : "Generate Drafts"}
+              </button>
+            </div>
+          </div>
+
+          {draftState?.latest_generation_run ? (
+            <div className="draft-run-summary">
+              <span>
+                Latest pipeline: <strong>{draftState.latest_generation_run.status}</strong>
+              </span>
+              {draftState.latest_generation_run.result ? (
+                <>
+                  <span>
+                    Approved <strong>{draftState.latest_generation_run.result.approved ?? 0}</strong>
+                  </span>
+                  <span>
+                    Needs revision <strong>{draftState.latest_generation_run.result.needs_revision ?? 0}</strong>
+                  </span>
+                  <span>
+                    Rejected <strong>{draftState.latest_generation_run.result.rejected ?? 0}</strong>
+                  </span>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {draftState?.latest_generation_run?.error ? (
+            <p className="inline-error">{draftState.latest_generation_run.error}</p>
+          ) : null}
+
+          <div className="draft-grid">
+            {(draftState?.groups ?? []).map((group) => {
+              const draft = group.latest;
+              if (!draft) return null;
+
+              return (
+                <article className="draft-card" key={group.draft_group_uuid}>
+                  <div className="draft-card-head">
+                    <div>
+                      <span>
+                        {draft.language.toUpperCase()} · {draft.content_type} · {draft.funnel_stage || "strategy"}
+                      </span>
+                      <h3>{draft.headline}</h3>
+                    </div>
+                    <span className={`draft-status draft-status-${draft.status}`}>
+                      {draft.status.replaceAll("_", " ")}
+                    </span>
+                  </div>
+
+                  <p className="draft-hook">{draft.hook}</p>
+                  <p className="draft-caption">{draft.caption}</p>
+
+                  {draft.cta ? (
+                    <div className="draft-field">
+                      <span>CTA</span>
+                      <p>{draft.cta}</p>
+                    </div>
+                  ) : null}
+
+                  {draft.visual_brief ? (
+                    <div className="draft-field">
+                      <span>Visual brief</span>
+                      <p>{draft.visual_brief}</p>
+                    </div>
+                  ) : null}
+
+                  {draft.hashtags.length ? (
+                    <div className="draft-hashtags">
+                      {draft.hashtags.map((tag) => <span key={tag}>{tag}</span>)}
+                    </div>
+                  ) : null}
+
+                  {draft.review ? (
+                    <div className="critic-box">
+                      <div className="critic-box-head">
+                        <strong>Critic review</strong>
+                        <span>{draft.review.score}/100</span>
+                      </div>
+                      <div className="critic-scores">
+                        <span>Facts {draft.review.factual_safety_score}</span>
+                        <span>Brand {draft.review.brand_fit_score}</span>
+                        <span>Language {draft.review.language_quality_score}</span>
+                        <span>Freshness {draft.review.repetition_safety_score}</span>
+                      </div>
+                      <p>{draft.review.rationale}</p>
+                      {draft.review.issues.length ? (
+                        <ul>
+                          {draft.review.issues.slice(0, 4).map((issue) => <li key={issue}>{issue}</li>)}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <details className="version-history">
+                    <summary>
+                      Version history · {group.versions.length} version{group.versions.length === 1 ? "" : "s"}
+                    </summary>
+                    <div>
+                      {group.versions.map((version) => (
+                        <div className="version-row" key={version.id}>
+                          <span>v{version.version}</span>
+                          <strong>{version.status.replaceAll("_", " ")}</strong>
+                          <small>{version.headline}</small>
+                          {version.review ? <em>{version.review.score}/100</em> : null}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                </article>
+              );
+            })}
+
+            {!draftState?.groups.length ? (
+              <div className="empty-draft-state">
+                <strong>No drafts yet</strong>
+                <p>
+                  Run the Shadow Director first, then Generate Drafts. Creator and Critic stay read-only.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="calendar-panel" id="calendar">
+          <div className="calendar-heading">
+            <div>
+              <p className="eyebrow">CONTENT CALENDAR</p>
+              <h2>7-day evidence plan</h2>
+              <p className="panel-copy">
+                Critic-approved drafts are placed into suggested local-time slots using learned Instagram timing
+                evidence when available and conservative baseline spacing otherwise.
+              </p>
+            </div>
+            <div className="calendar-actions">
+              <span className="shadow-badge">Suggested only · not scheduled on Instagram</span>
+              <button
+                className="director-run-button"
+                onClick={planCalendar}
+                disabled={
+                  planningCalendar ||
+                  !(draftState?.groups ?? []).some((group) => group.latest?.status === "approved")
+                }
+              >
+                {planningCalendar ? "Planning…" : calendarState?.active_plan ? "Refresh Calendar" : "Plan Calendar"}
+              </button>
+            </div>
+          </div>
+
+          {calendarState?.active_plan ? (
+            <>
+              <div className="calendar-summary-grid">
+                <div>
+                  <span>Timezone</span>
+                  <strong>{calendarState.active_plan.timezone}</strong>
+                </div>
+                <div>
+                  <span>Director target</span>
+                  <strong>{calendarState.active_plan.recommended_posts_per_week} / week</strong>
+                </div>
+                <div>
+                  <span>Approved drafts placed</span>
+                  <strong>{calendarState.active_plan.planned_items}</strong>
+                </div>
+                <div>
+                  <span>Schedule confidence</span>
+                  <strong className={`calendar-confidence calendar-confidence-${calendarState.active_plan.confidence}`}>
+                    {calendarState.active_plan.confidence}
+                  </strong>
+                </div>
+              </div>
+
+              <p className="calendar-rationale">{calendarState.active_plan.rationale}</p>
+
+              <div className="calendar-timeline">
+                {calendarState.active_plan.items.map((item) => {
+                  const visual = visualByCalendarItem.get(item.id);
+
+                  return (
+                  <article className="calendar-item" key={item.id}>
+                    <div className="calendar-time">
+                      <span>Slot {item.sequence}</span>
+                      <strong>{item.planned_for_local || "Time unavailable"}</strong>
+                      <small>{calendarState.active_plan?.timezone}</small>
+                      {visual ? (
+                        <img
+                          className="calendar-visual-thumb"
+                          src={`${API_BASE_URL}${visual.file_url}`}
+                          alt={visual.draft?.headline || "Generated visual draft"}
+                        />
+                      ) : null}
+                    </div>
+
+                    <div className="calendar-item-body">
+                      <div className="calendar-item-meta">
+                        <span className={`slot-source slot-source-${item.slot_source}`}>
+                          {item.slot_source === "learned" ? "Learned timing" : "Baseline timing"}
+                        </span>
+                        <span>{item.slot_confidence} confidence</span>
+                        {item.draft ? (
+                          <>
+                            <span>{item.draft.language.toUpperCase()}</span>
+                            <span>{item.draft.content_type}</span>
+                            {item.draft.review_score != null ? <span>Critic {item.draft.review_score}/100</span> : null}
+                          </>
+                        ) : null}
+                      </div>
+
+                      {item.draft ? (
+                        <>
+                          <h3>{item.draft.headline}</h3>
+                          {item.draft.hook ? <p className="calendar-hook">{item.draft.hook}</p> : null}
+                          <div className="calendar-draft-link">
+                            <span>Draft v{item.draft.version}</span>
+                            <span>{item.draft.content_pillar || item.draft.funnel_stage || "strategy direction"}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="panel-copy">Draft unavailable.</p>
+                      )}
+
+                      <p className="calendar-slot-rationale">{item.rationale}</p>
+                    </div>
+                  </article>
+                  );
+                })}
+              </div>
+
+              {calendarState.recent_plans.length > 1 ? (
+                <details className="calendar-history">
+                  <summary>Plan history · {calendarState.recent_plans.length} recent versions</summary>
+                  <div>
+                    {calendarState.recent_plans.map((plan) => (
+                      <div className="calendar-history-row" key={plan.id}>
+                        <span>#{plan.id}</span>
+                        <strong>{plan.status}</strong>
+                        <span>{plan.starts_on} → {plan.ends_on}</span>
+                        <span>{plan.planned_items} items</span>
+                        <span>{plan.confidence} confidence</span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
+            </>
+          ) : (
+            <div className="empty-calendar-state">
+              <strong>No calendar plan yet</strong>
+              <p>
+                Generate Critic-approved drafts first, then plan the next seven days. The calendar remains
+                recommendation-only until publishing is explicitly enabled in a later milestone.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <section className="visual-panel" id="visuals">
+          <div className="visual-heading">
+            <div>
+              <p className="eyebrow">VISUAL CREATOR + VISUAL CRITIC</p>
+              <h2>Private asset library</h2>
+              <p className="panel-copy">
+                Generate a real tenant-private primary visual for each approved calendar draft, then review the
+                exact generated image for factual safety, composition, brand fit, Instagram fit and accidental text.
+              </p>
+            </div>
+            <div className="visual-actions">
+              <span className="shadow-badge">Private draft assets · publishing locked</span>
+              <button
+                className="director-run-button"
+                onClick={generateVisuals}
+                disabled={
+                  generatingVisuals ||
+                  !visualState?.enabled ||
+                  !calendarState?.active_plan
+                }
+              >
+                {generatingVisuals ||
+                ["queued", "running"].includes(visualState?.latest_generation_run?.status || "")
+                  ? "Generating + reviewing…"
+                  : "Generate Visuals"}
+              </button>
+            </div>
+          </div>
+
+          <div className="visual-model-strip">
+            <span>
+              Image model <strong>{visualState?.image_model || "Not loaded"}</strong>
+            </span>
+            <span>
+              Quality <strong>{visualState?.quality || "—"}</strong>
+            </span>
+            <span>
+              Mode <strong>private / draft only</strong>
+            </span>
+          </div>
+
+          {visualState?.latest_generation_run ? (
+            <div className="draft-run-summary">
+              <span>
+                Latest visual pipeline: <strong>{visualState.latest_generation_run.status}</strong>
+              </span>
+              {visualState.latest_generation_run.result ? (
+                <>
+                  <span>
+                    Approved <strong>{visualState.latest_generation_run.result.approved ?? 0}</strong>
+                  </span>
+                  <span>
+                    Needs revision <strong>{visualState.latest_generation_run.result.needs_revision ?? 0}</strong>
+                  </span>
+                  <span>
+                    Rejected <strong>{visualState.latest_generation_run.result.rejected ?? 0}</strong>
+                  </span>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {visualState?.latest_generation_run?.error ? (
+            <p className="inline-error">{visualState.latest_generation_run.error}</p>
+          ) : null}
+
+          <div className="visual-grid">
+            {(visualState?.groups ?? []).map((group) => {
+              const asset = group.latest;
+              if (!asset) return null;
+
+              return (
+                <article className="visual-card" key={group.asset_group_uuid}>
+                  <div className="visual-preview-wrap">
+                    <img
+                      className="visual-preview"
+                      src={`${API_BASE_URL}${asset.file_url}`}
+                      alt={asset.draft?.headline || "Generated visual draft"}
+                    />
+                    <span className={`visual-status visual-status-${asset.status}`}>
+                      {asset.status.replaceAll("_", " ")}
+                    </span>
+                  </div>
+
+                  <div className="visual-card-body">
+                    <span className="visual-purpose">
+                      {asset.purpose.replaceAll("_", " ")} · v{asset.version}
+                    </span>
+                    <h3>{asset.draft?.headline || "Visual asset"}</h3>
+                    <p className="panel-copy">
+                      {asset.width && asset.height ? `${asset.width}×${asset.height}` : "Image"} ·{" "}
+                      {asset.draft?.language?.toUpperCase() || "—"} · {asset.draft?.content_type || "image"}
+                    </p>
+
+                    {asset.review ? (
+                      <div className="visual-review">
+                        <div className="critic-box-head">
+                          <strong>Visual Critic</strong>
+                          <span>{asset.review.score}/100</span>
+                        </div>
+                        <div className="critic-scores">
+                          <span>Brief {asset.review.brief_alignment_score}</span>
+                          <span>Facts {asset.review.factual_visual_safety_score}</span>
+                          <span>Brand {asset.review.brand_fit_score}</span>
+                          <span>Instagram {asset.review.platform_fit_score}</span>
+                          <span>Text {asset.review.text_safety_score}</span>
+                        </div>
+                        <p>{asset.review.rationale}</p>
+                        {asset.review.issues.length ? (
+                          <ul>
+                            {asset.review.issues.slice(0, 4).map((issue) => <li key={issue}>{issue}</li>)}
+                          </ul>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    <details className="version-history">
+                      <summary>
+                        Visual history · {group.versions.length} version{group.versions.length === 1 ? "" : "s"}
+                      </summary>
+                      <div>
+                        {group.versions.map((version) => (
+                          <div className="version-row" key={version.id}>
+                            <span>v{version.version}</span>
+                            <strong>{version.status.replaceAll("_", " ")}</strong>
+                            <small>{version.purpose.replaceAll("_", " ")}</small>
+                            {version.review ? <em>{version.review.score}/100</em> : null}
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  </div>
+                </article>
+              );
+            })}
+
+            {!visualState?.groups.length ? (
+              <div className="empty-visual-state">
+                <strong>No generated visual assets yet</strong>
+                <p>
+                  Plan the calendar, then Generate Visuals. Photo drafts receive a feed image; carousel and Reel
+                  drafts receive a primary cover/key visual in this milestone. Full multi-slide and video assembly
+                  stays separate from publishing.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="approval-panel" id="approval">
+          <div className="approval-heading">
+            <div>
+              <p className="eyebrow">HUMAN APPROVAL GATE</p>
+              <h2>Ready-to-publish queue</h2>
+              <p className="panel-copy">
+                Approving locks the exact text draft version and exact Visual-Critic-approved asset version.
+                Later AI revisions cannot silently replace what you approved.
+              </p>
+            </div>
+            <span className="publisher-lock-badge">
+              {publisherState?.publishing_active
+                ? "Publisher armed · scheduled photo publishing"
+                : "Publisher gated · no Instagram publishing"}
+            </span>
+          </div>
+
+          <div className="approval-stats">
+            <div><span>Total</span><strong>{approvalState?.stats.total ?? 0}</strong></div>
+            <div><span>Pending</span><strong>{approvalState?.stats.pending ?? 0}</strong></div>
+            <div><span>Ready to publish</span><strong>{approvalState?.stats.ready_to_publish ?? 0}</strong></div>
+            <div><span>Changes requested</span><strong>{approvalState?.stats.changes_requested ?? 0}</strong></div>
+            <div><span>Rejected</span><strong>{approvalState?.stats.rejected ?? 0}</strong></div>
+          </div>
+
+          <div className="approval-list">
+            {(approvalState?.items ?? []).map((item) => (
+              <article className="approval-card" key={item.id}>
+                <div className="approval-card-header">
+                  <div>
+                    <span>Slot {item.sequence} · {item.planned_for_local || "time unavailable"}</span>
+                    <h3>{item.draft?.headline || "Calendar item"}</h3>
+                  </div>
+                  <span className={`approval-status approval-status-${item.approval_status}`}>
+                    {item.ready_to_publish
+                      ? "ready to publish"
+                      : item.approval_status.replaceAll("_", " ")}
+                  </span>
+                </div>
+
+                <div className="approval-content-grid">
+                  <div className="approval-copy">
+                    <div className="approval-meta">
+                      {item.draft ? (
+                        <>
+                          <span>Text v{item.draft.version}</span>
+                          <span>{item.draft.language.toUpperCase()}</span>
+                          <span>{item.draft.content_type}</span>
+                          {item.draft.review_score != null ? <span>Critic {item.draft.review_score}/100</span> : null}
+                        </>
+                      ) : null}
+                    </div>
+
+                    {item.draft?.hook ? <p className="approval-hook">{item.draft.hook}</p> : null}
+                    {item.draft?.caption ? <p className="approval-caption">{item.draft.caption}</p> : null}
+                    {item.draft?.cta ? (
+                      <div className="approval-cta"><span>CTA</span><p>{item.draft.cta}</p></div>
+                    ) : null}
+                  </div>
+
+                  <div className="approval-visual">
+                    {item.recommended_visual ? (
+                      <>
+                        <img
+                          src={`${API_BASE_URL}${item.recommended_visual.file_url}`}
+                          alt={item.draft?.headline || "Approved visual candidate"}
+                        />
+                        <div className="approval-meta">
+                          <span>Visual v{item.recommended_visual.version}</span>
+                          {item.recommended_visual.review_score != null
+                            ? <span>Visual Critic {item.recommended_visual.review_score}/100</span>
+                            : null}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="approval-missing-visual">
+                        No Visual-Critic-approved asset yet.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {item.ready_to_publish ? (
+                  <div className="locked-approval">
+                    <strong>Exact versions locked</strong>
+                    <span>
+                      Text v{item.locked_draft?.version ?? "—"} · Visual v{item.locked_visual?.version ?? "—"}
+                    </span>
+                    <span>
+                      Approved by {item.approved_by?.name || "user"}
+                      {item.approved_at ? ` · ${new Date(item.approved_at).toLocaleString()}` : ""}
+                    </span>
+                  </div>
+                ) : null}
+
+                <textarea
+                  className="approval-comment"
+                  value={approvalComments[item.id] ?? ""}
+                  onChange={(event) =>
+                    setApprovalComments((current) => ({
+                      ...current,
+                      [item.id]: event.target.value,
+                    }))
+                  }
+                  maxLength={2000}
+                  placeholder={
+                    item.approval_status === "approved"
+                      ? "Optional note, or add a reason before requesting changes/rejecting…"
+                      : "Approval note; required for Request changes or Reject…"
+                  }
+                />
+
+                <div className="approval-actions">
+                  <button
+                    className="approval-approve"
+                    onClick={() => approvalAction(item.id, "approve")}
+                    disabled={
+                      approvalBusyItem === item.id ||
+                      !item.draft ||
+                      item.draft.status !== "approved" ||
+                      !item.recommended_visual ||
+                      item.recommended_visual.status !== "approved"
+                    }
+                  >
+                    {approvalBusyItem === item.id ? "Saving…" : "Approve exact versions"}
+                  </button>
+                  <button
+                    onClick={() => approvalAction(item.id, "request-changes")}
+                    disabled={approvalBusyItem === item.id}
+                  >
+                    Request changes
+                  </button>
+                  <button
+                    className="approval-reject"
+                    onClick={() => approvalAction(item.id, "reject")}
+                    disabled={approvalBusyItem === item.id}
+                  >
+                    Reject
+                  </button>
+                </div>
+
+                {item.history.length ? (
+                  <details className="approval-history">
+                    <summary>Approval history · {item.history.length} event{item.history.length === 1 ? "" : "s"}</summary>
+                    <div>
+                      {item.history.map((event) => (
+                        <div className="approval-history-row" key={event.id}>
+                          <div>
+                            <strong>{event.action.replaceAll("_", " ")}</strong>
+                            <span>{event.user?.name || "User"}</span>
+                            <span>{event.created_at ? new Date(event.created_at).toLocaleString() : ""}</span>
+                          </div>
+                          {event.comment ? <p>{event.comment}</p> : null}
+                          {event.locked_draft_id && event.locked_visual_asset_id ? (
+                            <small>
+                              Locked draft #{event.locked_draft_id} · visual #{event.locked_visual_asset_id}
+                            </small>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                ) : null}
+              </article>
+            ))}
+
+            {!approvalState?.items.length ? (
+              <div className="empty-approval-state">
+                <strong>Nothing to approve yet</strong>
+                <p>
+                  Complete the Director → Drafts → Calendar → Visuals flow first. Only approved text + approved
+                  visual combinations can pass this human gate.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="publisher-panel" id="publisher">
+          <div className="publisher-heading">
+            <div>
+              <p className="eyebrow">INSTAGRAM PUBLISHER</p>
+              <h2>Scheduled execution control</h2>
+              <p className="panel-copy">
+                Human-approved photo posts can publish only at their calendar time and only when both publishing
+                switches are ON. Carousel and Reel covers remain blocked until their full media payloads exist.
+              </p>
+            </div>
+            <span className={`publisher-state-badge ${publisherState?.publishing_active ? "publisher-state-live" : ""}`}>
+              {publisherState?.publishing_active ? "ARMED" : "SAFE / OFF"}
+            </span>
+          </div>
+
+          <div className="publisher-gates">
+            <div>
+              <span>Global kill switch</span>
+              <strong>{publisherState?.global_enabled ? "ON" : "OFF"}</strong>
+              <small>Server-controlled SOCIAL_PUBLISH_ENABLED</small>
+            </div>
+            <div>
+              <span>Tenant publishing</span>
+              <strong>{publisherState?.tenant_enabled ? "ON" : "OFF"}</strong>
+              <button
+                className={publisherState?.tenant_enabled ? "publisher-disable" : "publisher-enable"}
+                onClick={() => setTenantPublishing(!publisherState?.tenant_enabled)}
+                disabled={publisherBusy}
+              >
+                {publisherBusy
+                  ? "Saving…"
+                  : publisherState?.tenant_enabled
+                    ? "Disarm tenant"
+                    : "Arm tenant"}
+              </button>
+            </div>
+            <div>
+              <span>Instagram</span>
+              <strong>{publisherState?.instagram_connected ? "CONNECTED" : "NOT CONNECTED"}</strong>
+              <small>
+                {publisherState?.instagram_username ? `@${publisherState.instagram_username}` : "—"}
+              </small>
+            </div>
+            <div>
+              <span>Publish permission</span>
+              <strong>{publisherState?.publish_scope_granted ? "GRANTED" : "MISSING"}</strong>
+              <small>instagram_business_content_publish</small>
+            </div>
+          </div>
+
+          {!publisherState?.global_enabled ? (
+            <div className="publisher-warning">
+              <strong>Global kill switch is OFF.</strong>
+              <span>
+                Arming this tenant alone will not publish anything. The server-wide switch must also be explicitly enabled.
+              </span>
+            </div>
+          ) : null}
+
+          <div className="publisher-counts">
+            <span>Ready photos <strong>{publisherState?.photo_ready ?? 0}</strong></span>
+            <span>Due now <strong>{publisherState?.due_now ?? 0}</strong></span>
+            <span>Unsupported ready items <strong>{publisherState?.unsupported_ready ?? 0}</strong></span>
+            <span>Supported now <strong>{publisherState?.supported_content_types.join(", ") || "photo"}</strong></span>
+          </div>
+
+          <div className="publication-list">
+            {(publisherState?.publications ?? []).map((publication) => (
+              <article className="publication-row" key={publication.id}>
+                <div className="publication-main">
+                  <div>
+                    <span>Publication #{publication.id}</span>
+                    <h3>{publication.draft?.headline || "Instagram photo"}</h3>
+                  </div>
+                  <span className={`publication-status publication-status-${publication.status}`}>
+                    {publication.status.replaceAll("_", " ")}
+                  </span>
+                </div>
+
+                <div className="publication-meta">
+                  <span>Scheduled {publication.scheduled_for ? new Date(publication.scheduled_for).toLocaleString() : "—"}</span>
+                  <span>Text v{publication.draft?.version ?? "—"}</span>
+                  <span>Visual v{publication.visual?.version ?? "—"}</span>
+                  <span>Attempts {publication.attempt_count}</span>
+                </div>
+
+                {publication.last_error ? (
+                  <p className="publication-error">{publication.last_error}</p>
+                ) : null}
+
+                {publication.status === "published" ? (
+                  <div className="publication-success">
+                    <strong>Published</strong>
+                    <span>
+                      {publication.published_at
+                        ? new Date(publication.published_at).toLocaleString()
+                        : ""}
+                    </span>
+                    {publication.permalink ? (
+                      <a href={publication.permalink} target="_blank" rel="noreferrer">
+                        Open on Instagram
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {["failed", "retry_scheduled", "reconcile_required", "reconcile_manual"].includes(publication.status) ? (
+                  <button
+                    className="publisher-retry"
+                    onClick={() => retryPublication(publication.id)}
+                    disabled={publisherRetryId === publication.id}
+                  >
+                    {publisherRetryId === publication.id ? "Retrying…" : "Retry safely"}
+                  </button>
+                ) : null}
+              </article>
+            ))}
+
+            {!publisherState?.publications.length ? (
+              <div className="empty-publisher-state">
+                <strong>No publication attempts yet</strong>
+                <p>
+                  Once an approved photo reaches its scheduled time and both switches are enabled, the scheduler
+                  creates one idempotent publication and sends it through Instagram&apos;s container flow.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="conversation-panel" id="inbox">
+          <div className="conversation-heading">
+            <div>
+              <p className="eyebrow">COMMENTS + DMS</p>
+              <h2>Conversation intelligence inbox</h2>
+              <p className="panel-copy">
+                Signed Instagram webhooks are routed to this tenant, classified without sender identity,
+                and turned into human-review reply drafts plus privacy-safe marketing signals.
+              </p>
+            </div>
+            <span className="conversation-safety-badge">Auto reply OFF</span>
+          </div>
+
+          <div className="conversation-switches">
+            <div>
+              <span>Conversation intelligence</span>
+              <strong>{conversationState?.enabled ? "ON" : "OFF"}</strong>
+              <button
+                onClick={() =>
+                  setConversationSetting(
+                    "conversation_intelligence_enabled",
+                    !conversationState?.enabled,
+                  )
+                }
+                disabled={conversationBusy}
+              >
+                {conversationState?.enabled ? "Disable" : "Enable"}
+              </button>
+            </div>
+            <div>
+              <span>Reply drafts</span>
+              <strong>{conversationState?.reply_drafts_enabled ? "ON" : "OFF"}</strong>
+              <button
+                onClick={() =>
+                  setConversationSetting(
+                    "reply_drafts_enabled",
+                    !conversationState?.reply_drafts_enabled,
+                  )
+                }
+                disabled={conversationBusy || !conversationState?.enabled}
+              >
+                {conversationState?.reply_drafts_enabled ? "Disable drafts" : "Enable drafts"}
+              </button>
+            </div>
+            <div>
+              <span>Human reply sending</span>
+              <strong>{conversationState?.reply_sending.tenant_enabled ? "ON" : "OFF"}</strong>
+              <button
+                onClick={() =>
+                  setConversationSetting(
+                    "reply_sending_enabled",
+                    !conversationState?.reply_sending.tenant_enabled,
+                  )
+                }
+                disabled={conversationBusy || !conversationState?.reply_sending.global_enabled}
+              >
+                {conversationState?.reply_sending.tenant_enabled ? "Disable send" : "Enable send"}
+              </button>
+              <small>
+                Global gate {conversationState?.reply_sending.global_enabled ? "ON" : "OFF"}
+              </small>
+            </div>
+            <div>
+              <span>Comments scope</span>
+              <strong>{conversationState?.webhook.comments_scope ? "GRANTED" : "MISSING"}</strong>
+              <small>instagram_business_manage_comments</small>
+            </div>
+            <div>
+              <span>DM scope</span>
+              <strong>{conversationState?.webhook.messages_scope ? "GRANTED" : "MISSING"}</strong>
+              <small>instagram_business_manage_messages</small>
+            </div>
+          </div>
+
+          <div className="webhook-setup">
+            <div>
+              <span>Webhook callback</span>
+              <code>{conversationState?.webhook.callback_url || "Not loaded"}</code>
+            </div>
+            <button onClick={copyWebhookUrl} disabled={!conversationState?.webhook.callback_url}>
+              Copy callback
+            </button>
+            <span className={conversationState?.webhook.verify_token_configured ? "webhook-ok" : "webhook-missing"}>
+              Verify token {conversationState?.webhook.verify_token_configured ? "configured" : "missing"}
+            </span>
+            <span className={conversationState?.webhook.signature_secret_configured ? "webhook-ok" : "webhook-missing"}>
+              Signature secret {conversationState?.webhook.signature_secret_configured ? "configured" : "missing"}
+            </span>
+          </div>
+
+          <div className="inbox-diagnostics">
+            <div>
+              <span>Meta subscription</span>
+              <strong>
+                {conversationState?.webhook.subscribed_fields?.length
+                  ? conversationState.webhook.subscribed_fields.join(" + ")
+                  : "Not confirmed"}
+              </strong>
+              <small>
+                {conversationState?.webhook.subscription_checked_at
+                  ? `Checked ${new Date(conversationState.webhook.subscription_checked_at).toLocaleString()}`
+                  : "No subscription check stored yet"}
+              </small>
+            </div>
+            <div>
+              <span>Last webhook delivery</span>
+              <strong>
+                {conversationState?.webhook.last_webhook_at
+                  ? new Date(conversationState.webhook.last_webhook_at).toLocaleString()
+                  : "No real delivery yet"}
+              </strong>
+              <small>Updated when Meta reaches this tenant webhook.</small>
+            </div>
+            <div>
+              <span>Last reconciliation</span>
+              <strong>
+                {conversationState?.webhook.last_reconciled_at
+                  ? new Date(conversationState.webhook.last_reconciled_at).toLocaleString()
+                  : "Not run yet"}
+              </strong>
+              <small>Automatic recovery runs every 10 minutes.</small>
+            </div>
+            <div>
+              <span>Recovery result</span>
+              <strong>
+                {conversationState?.webhook.reconcile_stats
+                  ? `${conversationState.webhook.reconcile_stats.created} recovered · ${conversationState.webhook.reconcile_stats.duplicates} duplicates`
+                  : "No result yet"}
+              </strong>
+              <small>
+                {conversationState?.webhook.reconcile_stats
+                  ? `${conversationState.webhook.reconcile_stats.comments_fetched} comments · ${conversationState.webhook.reconcile_stats.dms_fetched} DMs`
+                  : "Webhook remains the primary ingestion path."}
+              </small>
+            </div>
+          </div>
+
+          {conversationState?.webhook.reconcile_error ? (
+            <div className="diagnostic-warning">
+              Conversation recovery warning: {conversationState.webhook.reconcile_error}
+            </div>
+          ) : null}
+
+          <div className="conversation-stats">
+            <div><span>Signals</span><strong>{conversationState?.stats.signals ?? 0}</strong></div>
+            <div><span>Comments</span><strong>{conversationState?.stats.comments ?? 0}</strong></div>
+            <div><span>DMs</span><strong>{conversationState?.stats.dms ?? 0}</strong></div>
+            <div><span>Questions</span><strong>{conversationState?.stats.questions ?? 0}</strong></div>
+            <div><span>Ready to contact</span><strong>{conversationState?.stats.ready_to_contact ?? 0}</strong></div>
+          </div>
+
+          {(conversationState?.top_intents.length ?? 0) > 0 ? (
+            <div className="conversation-insights">
+              <div>
+                <span>Top audience needs</span>
+                <div className="intent-chips">
+                  {conversationState?.top_intents.map((intent) => (
+                    <span key={intent.intent}>
+                      {intent.intent.replaceAll("_", " ")} · {intent.count} · {intent.confidence}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span>Recurring questions</span>
+                <div className="question-list">
+                  {conversationState?.top_questions.slice(0, 6).map((question, index) => (
+                    <p key={`${question.question}-${index}`}>
+                      <strong>{question.count}×</strong> {question.question || "General question"}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="inbox-list">
+            {(conversationState?.recent_events ?? []).map((event) => (
+              <article className="inbox-card" key={event.id}>
+                <div className="inbox-card-head">
+                  <div>
+                    <span>
+                      {event.source_kind === "dm" ? "Direct message" : "Comment"}
+                      {event.sender_username ? ` · @${event.sender_username}` : ""}
+                    </span>
+                    <small>
+                      {event.received_at ? new Date(event.received_at).toLocaleString() : ""}
+                    </small>
+                  </div>
+                  <span className={`inbox-processing inbox-processing-${event.processing_status}`}>
+                    {event.processing_status.replaceAll("_", " ")}
+                  </span>
+                </div>
+
+                <p className="inbox-message">
+                  {event.body || (event.message_type === "attachment" ? "Attachment / shared media" : "No text")}
+                </p>
+
+                {event.signal ? (
+                  <div className="inbox-signal">
+                    <span>{event.signal.intent.replaceAll("_", " ")}</span>
+                    <span>{event.signal.planning_stage.replaceAll("_", " ")}</span>
+                    <span>{event.signal.locale.toUpperCase()}</span>
+                    <span>{event.signal.confidence} confidence</span>
+                    {event.signal.canonical_question ? (
+                      <p><strong>Question:</strong> {event.signal.canonical_question}</p>
+                    ) : null}
+                    {event.signal.content_opportunity ? (
+                      <p><strong>Content opportunity:</strong> {event.signal.content_opportunity}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {event.reply_draft ? (
+                  <div className={`reply-draft reply-draft-${event.reply_draft.status}`}>
+                    <div>
+                      <strong>AI reply draft</strong>
+                      <span>
+                        {event.reply_draft.channel.replaceAll("_", " ")} · {event.reply_draft.status.replaceAll("_", " ")}
+                      </span>
+                    </div>
+
+                    {event.reply_send?.status === "sent" ? (
+                      <div className="reply-send-success">
+                        <strong>Sent to Instagram</strong>
+                        <p>{event.reply_send.body}</p>
+                        <small>
+                          {event.reply_send.sent_at
+                            ? new Date(event.reply_send.sent_at).toLocaleString()
+                            : ""}
+                          {event.reply_send.approved_by
+                            ? ` · approved by ${event.reply_send.approved_by.name}`
+                            : ""}
+                        </small>
+                      </div>
+                    ) : (
+                      <>
+                        <textarea
+                          className="reply-editor"
+                          rows={4}
+                          maxLength={1000}
+                          value={replyEdits[event.id] ?? event.reply_draft.body ?? ""}
+                          onChange={(changeEvent) =>
+                            setReplyEdits((current) => ({
+                              ...current,
+                              [event.id]: changeEvent.target.value,
+                            }))
+                          }
+                          disabled={
+                            event.reply_draft.status === "no_reply" ||
+                            event.reply_send?.status === "sending" ||
+                            event.reply_send?.status === "uncertain"
+                          }
+                        />
+
+                        <div className="reply-send-row">
+                          <button
+                            className="reply-send-button"
+                            onClick={() => sendConversationReply(event.id)}
+                            disabled={
+                              replySendingId === event.id ||
+                              !conversationState?.reply_sending.active ||
+                              !event.reply_eligible ||
+                              event.reply_draft.status === "no_reply" ||
+                              event.reply_send?.status === "sending" ||
+                              event.reply_send?.status === "uncertain"
+                            }
+                          >
+                            {replySendingId === event.id
+                              ? "Sending…"
+                              : event.reply_send?.status === "failed"
+                                ? "Retry human send"
+                                : "Send to Instagram"}
+                          </button>
+                          <span>
+                            Human click required · Auto reply OFF
+                          </span>
+                        </div>
+                      </>
+                    )}
+
+                    {event.reply_draft.rationale ? <small>{event.reply_draft.rationale}</small> : null}
+
+                    {event.reply_draft.safety_flags.length ? (
+                      <div className="reply-flags">
+                        {event.reply_draft.safety_flags.map((flag) => <span key={flag}>{flag}</span>)}
+                      </div>
+                    ) : null}
+
+                    {!event.reply_eligible ? (
+                      <p className="reply-send-warning">
+                        This event is not eligible for sending with the current Instagram permission/context.
+                      </p>
+                    ) : null}
+
+                    {event.reply_send?.last_error ? (
+                      <p className="reply-send-error">
+                        {event.reply_send.last_error}
+                      </p>
+                    ) : null}
+
+                    {event.reply_send?.status === "uncertain" ? (
+                      <p className="reply-send-warning">
+                        Delivery result is uncertain. Check Instagram manually before any retry to avoid duplicates.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {event.processing_error ? (
+                  <p className="publication-error">{event.processing_error}</p>
+                ) : null}
+              </article>
+            ))}
+
+            {!conversationState?.recent_events.length ? (
+              <div className="empty-inbox-state">
+                <strong>No inbound Instagram conversations yet</strong>
+                <p>
+                  Configure the Meta webhook callback and subscribe comment/message events. New signed webhook
+                  deliveries will appear here automatically.
+                </p>
+              </div>
+            ) : null}
+          </div>
         </section>
       </section>
     </main>
