@@ -1,0 +1,31 @@
+name: Compact Media Library self-check
+
+on:
+  push:
+    branches: [feature/compact-media-library-cards]
+  workflow_dispatch:
+
+concurrency:
+  group: compact-media-library-self-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: [self-hosted, ai-smm-prod, frontend]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
