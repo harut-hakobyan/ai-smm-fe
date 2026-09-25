@@ -964,6 +964,23 @@ export default function DashboardPage() {
                 : "Media capability is loading."}
             </p>
           </article>
+          <article className="metric-card">
+            <span>Instagram analytics</span>
+            <strong>
+              {!autopilotStatus?.capabilities.instagram?.connected
+                ? "NOT CONNECTED"
+                : autopilotStatus.capabilities.instagram.insights_ready
+                  ? "READY"
+                  : "RECONNECT"}
+            </strong>
+            <p>
+              {!autopilotStatus?.capabilities.instagram?.connected
+                ? "Connect Instagram to enable performance learning."
+                : autopilotStatus.capabilities.instagram.insights_ready
+                  ? "Media insights are available for performance learning."
+                  : "Reconnect Instagram once to grant instagram_business_manage_insights."}
+            </p>
+          </article>
         </section>
 
         <section className="autopilot-panel" id="autopilot">
@@ -1458,6 +1475,11 @@ export default function DashboardPage() {
                   <button onClick={syncInstagram} disabled={syncingInstagram}>
                     {syncingInstagram ? "Syncing…" : "Sync Instagram"}
                   </button>
+                  {autopilotStatus?.capabilities.instagram?.insights_ready === false ? (
+                    <button onClick={connectInstagram} disabled={connectingInstagram}>
+                      {connectingInstagram ? "Connecting…" : "Reconnect permissions"}
+                    </button>
+                  ) : null}
                   <button onClick={disconnectInstagram}>Disconnect</button>
                 </div>
               ) : (
@@ -1485,6 +1507,12 @@ export default function DashboardPage() {
 
                 {syncMessage ? <p className="sync-success">{syncMessage}</p> : null}
                 {instagram.sync_error ? <p className="inline-error">{instagram.sync_error}</p> : null}
+                {autopilotStatus?.capabilities.instagram?.insights_ready === false ? (
+                  <div className="autopilot-notice">
+                    Instagram media sync is connected, but analytics permission is missing. Reconnect once to enable
+                    performance insights and learning.
+                  </div>
+                ) : null}
 
                 <div className="social-media-list">
                   {instagramMedia.length ? (

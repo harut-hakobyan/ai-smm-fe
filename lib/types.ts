@@ -675,6 +675,8 @@ export type AutopilotCapabilities = {
     token_present: boolean;
     token_valid: boolean;
     publish_scope_granted: boolean;
+    insights_scope_granted: boolean;
+    insights_ready: boolean;
     sync_ready: boolean;
   };
   stages: Record<string, boolean>;
