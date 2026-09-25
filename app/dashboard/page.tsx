@@ -910,6 +910,7 @@ export default function DashboardPage() {
           <a href="#inbox">Inbox</a>
           <a href="#analytics">Analytics</a>
           <a href="#connections">Connections</a>
+          <Link href={`/onboarding?workspace=${encodeURIComponent(selectedSlug)}`}>Business & AI setup</Link>
         </nav>
 
         <button className="sidebar-logout" onClick={logout}>Sign out</button>
