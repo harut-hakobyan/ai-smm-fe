@@ -792,6 +792,21 @@ export default function DashboardPage() {
         };
       }>(`/api/v1/tenants/${selectedSlug}/settings`, {
         [key]: enabled,
+        ...(key === "conversation_intelligence_enabled"
+          ? {
+              agent_overrides: {
+                ...(details?.settings?.agent_overrides ?? {}),
+                conversation_intelligence: enabled,
+              },
+            }
+          : key === "reply_drafts_enabled"
+            ? {
+                agent_overrides: {
+                  ...(details?.settings?.agent_overrides ?? {}),
+                  reply_drafts: enabled,
+                },
+              }
+            : {}),
       });
 
       setDetails((current) =>
