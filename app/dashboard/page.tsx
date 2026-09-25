@@ -110,6 +110,7 @@ export default function DashboardPage() {
   const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
+  const [draftCount, setDraftCount] = useState(1);
   const [planningCalendar, setPlanningCalendar] = useState(false);
   const [generatingVisuals, setGeneratingVisuals] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
@@ -694,6 +695,7 @@ export default function DashboardPage() {
     try {
       const { data } = await api.post<{ data: ContentGenerationRun }>(
         `/api/v1/tenants/${selectedSlug}/content-drafts/generate`,
+        { draft_count: draftCount },
       );
       const runId = data.data.id;
 
@@ -2179,12 +2181,28 @@ export default function DashboardPage() {
               <p className="eyebrow">CREATOR + CRITIC</p>
               <h2>Tenant draft library</h2>
               <p className="panel-copy">
-                Three strategy-driven drafts are generated, quality-reviewed, and revised once when needed.
-                Nothing here can publish.
+                Choose how many drafts to create. Each selected strategy direction is generated, quality-reviewed,
+                and revised once when needed. Nothing here can publish.
               </p>
             </div>
             <div className="draft-heading-actions">
               <span className="shadow-badge">Draft only · publishing locked</span>
+              <label className="draft-count-control">
+                <span>Drafts</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={7}
+                  step={1}
+                  inputMode="numeric"
+                  value={draftCount}
+                  disabled={generatingDrafts}
+                  onChange={(event) => {
+                    const value = Number.parseInt(event.target.value, 10);
+                    setDraftCount(Number.isFinite(value) ? Math.min(7, Math.max(1, value)) : 1);
+                  }}
+                />
+              </label>
               <button
                 className="director-run-button"
                 onClick={generateDrafts}
