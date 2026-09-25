@@ -23,9 +23,6 @@ export type Tenant = {
   settings?: {
     autopilot_enabled: boolean;
     publishing_enabled: boolean;
-    conversation_intelligence_enabled: boolean;
-    reply_drafts_enabled: boolean;
-    reply_sending_enabled: boolean;
     approval_mode: string;
     default_languages: string[] | null;
   } | null;
@@ -113,524 +110,69 @@ export type InstagramPerformance = {
   } | null;
 };
 
-export type DirectorRecommendation = {
-  target_audience: string;
-  funnel_stage: string;
-  content_pillar: string;
-  content_type: "photo" | "carousel" | "reel";
-  language: string;
-  angle: string;
-  rationale: string;
-  evidence: string[];
-};
 
-export type DirectorResult = {
-  status: "ready" | "insufficient_data";
-  confidence: "low" | "medium" | "high";
-  summary: string;
-  priorities: string[];
-  schedule_guidance: {
-    recommended_posts_per_week: number;
-    cadence: "lighter" | "steady" | "heavier";
-    preferred_formats: Array<"photo" | "carousel" | "reel">;
-    rationale: string;
-  };
-  recommendations: DirectorRecommendation[];
-  risks: string[];
-  next_actions: string[];
-};
-
-export type DirectorRun = {
-  id: number;
-  tenant_id: number;
-  status: "queued" | "starting" | "running" | "completed" | "failed";
-  request: Record<string, unknown> | null;
-  result: DirectorResult | null;
-  error: string | null;
-  started_at: string | null;
-  completed_at: string | null;
-  created_at: string;
-};
-
-export type DirectorState = {
-  shadow_mode: boolean;
-  configured: boolean;
-  enabled: boolean;
-  model: string;
-  latest_run: DirectorRun | null;
-  recent_runs: DirectorRun[];
-  learning: {
-    patterns: number;
-    reliable_patterns: number;
-    last_refreshed_at: string | null;
-  };
-  agents: Array<{
-    name: string;
-    status: "installed" | "pending" | "disabled";
-    mode: string | null;
-  }>;
-};
-
-
-export type ContentReview = {
-  id: number;
-  status: "approved" | "needs_revision" | "rejected";
-  score: number;
-  factual_safety_score: number;
-  brand_fit_score: number;
-  language_quality_score: number;
-  repetition_safety_score: number;
-  rationale: string;
-  issues: string[];
-  suggestions: string[];
-};
-
-export type ContentDraft = {
-  id: number;
-  tenant_id: number;
-  smm_director_run_id: number;
-  generation_run_id: number;
-  draft_group_uuid: string;
-  supersedes_draft_id: number | null;
-  version: number;
-  status: "draft" | "approved" | "needs_revision" | "rejected";
-  language: string;
-  content_type: "photo" | "carousel" | "reel";
-  funnel_stage: string | null;
-  target_audience: string | null;
-  content_pillar: string | null;
-  angle: string | null;
-  hook: string | null;
-  headline: string;
-  caption: string;
-  cta: string | null;
-  hashtags: string[];
-  visual_brief: string | null;
-  approved_at: string | null;
-  review: ContentReview | null;
-  created_at: string | null;
-};
-
-export type ContentGenerationRun = {
-  id: number;
-  tenant_id: number;
-  smm_director_run_id: number;
-  status: "queued" | "running" | "completed" | "failed";
-  request: Record<string, unknown> | null;
-  result: {
-    groups?: number;
-    approved?: number;
-    needs_revision?: number;
-    rejected?: number;
-    latest_draft_ids?: number[];
-  } | null;
-  error: string | null;
-  started_at: string | null;
-  completed_at: string | null;
-  created_at: string;
-};
-
-export type ContentDraftState = {
-  shadow_mode: boolean;
-  publishing_allowed: boolean;
-  creator_enabled: boolean;
-  critic_enabled: boolean;
-  latest_generation_run: ContentGenerationRun | null;
-  groups: Array<{
-    draft_group_uuid: string;
-    latest: ContentDraft | null;
-    versions: ContentDraft[];
-  }>;
-};
-
-
-export type ContentCalendarItem = {
-  id: number;
-  sequence: number;
-  planned_for: string | null;
-  planned_for_local: string | null;
-  status: "suggested";
-  slot_source: "learned" | "baseline";
-  slot_confidence: "low" | "medium" | "high";
-  rationale: string;
-  evidence: Record<string, unknown>;
-  draft: {
-    id: number;
-    draft_group_uuid: string;
-    version: number;
-    status: string;
-    language: string;
-    content_type: "photo" | "carousel" | "reel";
-    funnel_stage: string | null;
-    content_pillar: string | null;
-    headline: string;
-    hook: string | null;
-    caption: string;
-    visual_brief: string | null;
-    review_score: number | null;
-  } | null;
-};
-
-export type ContentCalendarPlan = {
-  id: number;
-  tenant_id: number;
-  smm_director_run_id: number | null;
-  generation_run_id: number | null;
-  status: "active" | "superseded";
-  timezone: string;
-  starts_on: string | null;
-  ends_on: string | null;
-  recommended_posts_per_week: number;
-  planned_items: number;
-  confidence: "low" | "medium" | "high";
-  rationale: string;
-  evidence: Record<string, unknown>;
-  planned_at: string | null;
-  items: ContentCalendarItem[];
-};
-
-export type ContentCalendarState = {
-  shadow_mode: boolean;
-  publishing_allowed: boolean;
-  active_plan: ContentCalendarPlan | null;
-  recent_plans: Array<{
-    id: number;
-    status: string;
-    confidence: string;
-    starts_on: string | null;
-    ends_on: string | null;
-    planned_items: number;
-    planned_at: string | null;
-  }>;
-};
-
-
-export type VisualReview = {
-  id: number;
-  status: "approved" | "needs_revision" | "rejected";
-  score: number;
-  brief_alignment_score: number;
-  factual_visual_safety_score: number;
-  brand_fit_score: number;
-  platform_fit_score: number;
-  text_safety_score: number;
-  rationale: string;
-  issues: string[];
-  suggestions: string[];
-};
-
-export type VisualAsset = {
-  id: number;
-  tenant_id: number;
-  visual_generation_run_id: number;
-  calendar_item_id: number;
-  social_content_draft_id: number;
-  asset_group_uuid: string;
-  supersedes_asset_id: number | null;
-  version: number;
-  status: "generated" | "approved" | "needs_revision" | "rejected";
-  asset_type: "image";
-  purpose: "post_image" | "carousel_cover" | "reel_cover";
-  mime_type: string;
-  width: number | null;
-  height: number | null;
-  bytes: number | null;
-  model: string;
-  generated_at: string | null;
-  approved_at: string | null;
-  file_url: string;
-  draft: {
-    id: number;
-    headline: string;
-    content_type: "photo" | "carousel" | "reel";
-    language: string;
-  } | null;
-  review: VisualReview | null;
-  created_at: string | null;
-};
-
-export type VisualGenerationRun = {
-  id: number;
-  tenant_id: number;
-  calendar_plan_id: number;
-  status: "queued" | "running" | "completed" | "failed";
-  request: Record<string, unknown> | null;
-  result: {
-    assets?: number;
-    approved?: number;
-    needs_revision?: number;
-    rejected?: number;
-    latest_asset_ids?: number[];
-  } | null;
-  error: string | null;
-  started_at: string | null;
-  completed_at: string | null;
-  created_at: string;
-};
-
-export type VisualAssetState = {
-  shadow_mode: boolean;
-  publishing_allowed: boolean;
-  enabled: boolean;
-  image_model: string;
-  quality: string;
-  latest_generation_run: VisualGenerationRun | null;
-  groups: Array<{
-    asset_group_uuid: string;
-    latest: VisualAsset | null;
-    versions: VisualAsset[];
-  }>;
-};
-
-
-export type ApprovalHistoryEvent = {
-  id: number;
-  action: "approved" | "changes_requested" | "rejected";
-  from_status: string | null;
-  to_status: string;
-  comment: string | null;
-  user: { id: number; name: string } | null;
-  locked_draft_id: number | null;
-  locked_visual_asset_id: number | null;
-  created_at: string | null;
-};
-
-export type ApprovalQueueVisual = {
-  id: number;
-  version: number;
-  status: string;
-  purpose: string;
-  width: number | null;
-  height: number | null;
-  review_score: number | null;
-  file_url: string;
-};
-
-export type ApprovalQueueItem = {
-  id: number;
-  calendar_plan_id: number;
-  sequence: number;
-  planned_for: string | null;
-  planned_for_local: string | null;
-  approval_status: "pending" | "approved" | "changes_requested" | "rejected";
-  ready_to_publish: boolean;
-  approved_at: string | null;
-  ready_to_publish_at: string | null;
-  approved_by: { id: number; name: string } | null;
-  draft: {
-    id: number;
-    version: number;
-    status: string;
-    language: string;
-    content_type: string;
-    headline: string;
-    hook: string | null;
-    caption: string;
-    cta: string | null;
-    hashtags: string[];
-    visual_brief: string | null;
-    review_score: number | null;
-  } | null;
-  recommended_visual: ApprovalQueueVisual | null;
-  approved_visuals: ApprovalQueueVisual[];
-  locked_draft: {
-    id: number;
-    version: number;
-    headline: string;
-    review_score: number | null;
-  } | null;
-  locked_visual: ApprovalQueueVisual | null;
-  history: ApprovalHistoryEvent[];
-};
-
-export type ApprovalQueueState = {
-  shadow_mode: boolean;
-  publishing_allowed: boolean;
-  active_plan_id: number | null;
-  timezone: string;
-  stats: {
-    total: number;
-    pending: number;
-    ready_to_publish: number;
-    changes_requested: number;
-    rejected: number;
-  };
-  items: ApprovalQueueItem[];
-};
-
-
-export type PublisherPublication = {
-  id: number;
-  status: string;
-  calendar_item_id: number;
-  scheduled_for: string | null;
-  attempt_count: number;
-  next_attempt_at: string | null;
-  instagram_media_id: string | null;
-  permalink: string | null;
-  last_error: string | null;
-  published_at: string | null;
-  draft: {
-    id: number;
-    version: number;
-    headline: string;
-    content_type: string;
-    language: string;
-  } | null;
-  visual: {
-    id: number;
-    version: number;
-    purpose: string;
-  } | null;
-};
-
-export type PublisherState = {
-  global_enabled: boolean;
-  tenant_enabled: boolean;
+export type AutopilotCapabilities = {
+  mode: "manual" | "draft" | "approval" | "autopilot";
+  autopilot_enabled: boolean;
   approval_mode: string;
-  instagram_connected: boolean;
-  instagram_username: string | null;
-  publish_scope_granted: boolean;
-  photo_ready: number;
-  unsupported_ready: number;
-  due_now: number;
-  publications: PublisherPublication[];
-  supported_content_types: string[];
-  publishing_active: boolean;
-};
-
-
-export type ConversationSignal = {
-  locale: string;
-  intent: string;
-  planning_stage: string;
-  is_question: boolean;
-  canonical_question: string | null;
-  content_opportunity: string | null;
-  confidence: "low" | "medium" | "high";
-};
-
-export type ConversationReplyDraft = {
-  status: "draft" | "needs_human" | "no_reply";
-  channel: "private_dm" | "public_comment";
-  language: string;
-  body: string | null;
-  rationale: string | null;
-  safety_flags: string[];
-  generated_at: string | null;
-};
-
-export type ConversationReplySend = {
-  id: number;
-  status: "pending" | "sending" | "sent" | "failed" | "uncertain";
-  channel: "private_dm" | "public_comment";
-  body: string;
-  attempt_count: number;
-  external_reply_id: string | null;
-  last_error: string | null;
-  sent_at: string | null;
-  approved_by: { id: number; name: string } | null;
-};
-
-export type ConversationEvent = {
-  id: number;
-  source_kind: "comment" | "dm";
-  sender_username: string | null;
-  body: string | null;
-  message_type: string;
-  reply_eligible: boolean;
-  processing_status: string;
-  processing_error: string | null;
-  received_at: string | null;
-  signal: ConversationSignal | null;
-  reply_draft: ConversationReplyDraft | null;
-  reply_send: ConversationReplySend | null;
-};
-
-export type ConversationIntelligenceState = {
-  enabled: boolean;
-  reply_drafts_enabled: boolean;
-  reply_sending: {
-    global_enabled: boolean;
-    tenant_enabled: boolean;
-    active: boolean;
+  human_approval_required: boolean;
+  automatic_approval_allowed: boolean;
+  approved_publishing_allowed: boolean;
+  automatic_publishing_allowed: boolean;
+  global_publishing_enabled: boolean;
+  tenant_publishing_enabled: boolean;
+  openai_configured: boolean;
+  content_generation?: {
+    photo_generation_available: boolean;
+    reel_generation_available: boolean;
+    usable_reel_sources: number;
+    carousel_generation_available: boolean;
+    generatable_content_types: string[];
   };
-  auto_reply_enabled: boolean;
-  webhook: {
-    callback_url: string;
-    verify_token_configured: boolean;
-    signature_secret_configured: boolean;
-    connection_account_id: string | null;
+  instagram?: {
+    connected: boolean;
     username: string | null;
-    comments_scope: boolean;
-    messages_scope: boolean;
-    subscribed_fields: string[];
-    subscription_checked_at: string | null;
-    last_webhook_at: string | null;
-    last_reconciled_at: string | null;
-    reconcile_stats: {
-      comments_fetched: number;
-      dms_fetched: number;
-      created: number;
-      duplicates: number;
-      comment_errors: number;
-      dm_errors: number;
-    } | null;
-    reconcile_error: string | null;
+    token_present: boolean;
+    token_valid: boolean;
+    publish_scope_granted: boolean;
+    sync_ready: boolean;
   };
-  stats: {
-    signals: number;
-    comments: number;
-    dms: number;
-    questions: number;
-    ready_to_contact: number;
-    failed_processing: number;
-  };
-  top_intents: Array<{
-    intent: string;
-    count: number;
-    comments: number;
-    dms: number;
-    questions: number;
-    ready_to_contact: number;
-    confidence: string;
-  }>;
-  top_questions: Array<{
-    question: string | null;
-    intent: string | null;
-    count: number;
-    confidence: string;
-  }>;
-  recent_events: ConversationEvent[];
-  rules: {
-    private_inbox_text_encrypted_at_rest: boolean;
-    sender_ids_encrypted_at_rest: boolean;
-    sender_identity_sent_to_ai: boolean;
-    raw_messages_used_by_director: boolean;
-    auto_reply: boolean;
-    human_send_requires_click: boolean;
-    uncertain_sends_auto_retry: boolean;
-  };
+  stages: Record<string, boolean>;
+  stop_after: string;
+  safety: Record<string, boolean>;
 };
 
-
-export type BusinessKnowledgeItem = {
+export type AutopilotStep = {
   id: number;
-  kind: "fact" | "service" | "product" | "faq" | "offer" | "policy";
-  title: string;
-  content: string;
-  language: string | null;
-  metadata: Record<string, unknown> | null;
-  source_type: string;
-  source_url: string | null;
-  active: boolean;
-  verified_at: string | null;
-  created_at: string | null;
-  updated_at: string | null;
+  sequence: number;
+  stage: string;
+  status: "pending" | "running" | "completed" | "skipped" | "failed";
+  attempt: number;
+  request: Record<string, unknown>;
+  result: Record<string, unknown>;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
 };
 
-export type BusinessKnowledgeState = {
-  items: BusinessKnowledgeItem[];
-  kinds: Array<BusinessKnowledgeItem["kind"]>;
-  website: string | null;
+export type AutopilotRun = {
+  id: number;
+  uuid: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  trigger: string;
+  mode: string;
+  capability_snapshot: AutopilotCapabilities | Record<string, unknown>;
+  request: Record<string, unknown>;
+  result: Record<string, unknown>;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+  steps: AutopilotStep[];
+};
+
+export type AutopilotStatus = {
+  capabilities: AutopilotCapabilities;
+  latest_run: AutopilotRun | null;
+  recent_runs: AutopilotRun[];
 };
