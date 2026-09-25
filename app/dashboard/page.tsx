@@ -18,6 +18,23 @@ const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   publisher_ready: "Publisher ready",
 };
 
+const AGENT_STAGES = [
+  ["SMM Director", "director"],
+  ["Campaign Planner", "campaign_planner"],
+  ["Learning", "learning"],
+  ["Trend Intelligence", "trend_intelligence"],
+  ["Reel Intelligence", "reel_intelligence"],
+  ["Conversation Intelligence", "conversation_intelligence"],
+  ["Creator", "creator"],
+  ["Critic", "critic"],
+  ["Calendar Planner", "calendar"],
+  ["Visual / Reel Creator", "visual_creator"],
+  ["Visual / Reel Critic", "visual_critic"],
+  ["Experiment Agent", "experiments"],
+  ["Approval Gate", "approval_gate"],
+  ["Publisher", "publisher"],
+] as const;
+
 export default function DashboardPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse["data"] | null>(null);
