@@ -1304,33 +1304,18 @@ export default function DashboardPage() {
             </div>
 
             <div className="agent-list">
-              {(director?.agents ?? [
-                { name: "SMM Director", status: "installed", mode: "shadow" },
-                { name: "Strategist", status: "installed", mode: "director_strategy" },
-                { name: "Learning", status: "installed", mode: "performance_patterns" },
-                { name: "Creator", status: "installed", mode: "draft_only" },
-                { name: "Critic", status: "installed", mode: "quality_gate" },
-                { name: "Calendar Planner", status: "installed", mode: "evidence_schedule" },
-                { name: "Visual Creator", status: "installed", mode: "asset_draft" },
-                { name: "Visual Critic", status: "installed", mode: "visual_quality_gate" },
-                { name: "Approval Gate", status: "installed", mode: "human_approval" },
-                { name: "Publisher", status: "disabled", mode: "safety_lock" },
-              ]).map((agent) => (
-                <div className="agent-row" key={agent.name}>
-                  <span>{agent.name}</span>
-                  <em className={["installed", "enabled", "manual"].includes(agent.status) ? "agent-ready" : ""}>
-                    {agent.status === "enabled"
-                      ? agent.mode?.replaceAll("_", " ") || "enabled"
-                      : agent.status === "manual"
-                        ? agent.mode?.replaceAll("_", " ") || "manual"
-                        : agent.status === "installed"
-                          ? agent.mode?.replaceAll("_", " ") || "installed"
-                          : agent.status === "disabled"
-                            ? "Disabled / unavailable"
-                            : "Next milestone"}
-                  </em>
-                </div>
-              ))}
+              {AGENT_STAGES.map(([agent, stage]) => {
+                const enabled = autopilotStatus?.capabilities.stages?.[stage] === true;
+
+                return (
+                  <div className="agent-row" key={stage}>
+                    <span>{agent}</span>
+                    <em className={enabled ? "agent-ready" : ""}>
+                      {enabled ? "Enabled" : "Disabled / unavailable"}
+                    </em>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="director-controls">
