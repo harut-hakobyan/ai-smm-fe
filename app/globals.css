@@ -2746,3 +2746,40 @@ input:focus, select:focus { border-color: var(--accent); }
   .media-library-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .media-library-grid { grid-template-columns:1fr; }
 }
+
+.visual-origin-badge {
+  position:absolute;
+  left:10px;
+  bottom:10px;
+  padding:5px 8px;
+  border:1px solid rgba(141,255,180,.34);
+  border-radius:999px;
+  background:rgba(7,19,11,.82);
+  color:var(--accent);
+  font-size:8px;
+  font-weight:900;
+  letter-spacing:.07em;
+}
+.visual-source-note {
+  display:grid;
+  gap:5px;
+  margin:10px 0;
+  padding:10px;
+  border:1px solid rgba(141,255,180,.16);
+  border-radius:9px;
+  background:rgba(141,255,180,.035);
+}
+.visual-source-note strong {
+  color:var(--accent);
+  font-size:10px;
+}
+.visual-source-note span {
+  color:var(--muted);
+  font-size:9px;
+}
+.visual-source-note p {
+  margin:0;
+  color:#d8dde4;
+  font-size:10px;
+  line-height:1.45;
+}
