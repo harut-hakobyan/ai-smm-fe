@@ -22,6 +22,8 @@ export default function DashboardPage() {
   const [publisherState, setPublisherState] = useState<PublisherState | null>(null);
   const [conversationState, setConversationState] = useState<ConversationIntelligenceState | null>(null);
   const [conversationBusy, setConversationBusy] = useState(false);
+  const [replySendingId, setReplySendingId] = useState<number | null>(null);
+  const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
   const [publisherBusy, setPublisherBusy] = useState(false);
   const [publisherRetryId, setPublisherRetryId] = useState<number | null>(null);
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
@@ -270,7 +272,7 @@ export default function DashboardPage() {
   }
 
   async function setConversationSetting(
-    key: "conversation_intelligence_enabled" | "reply_drafts_enabled",
+    key: "conversation_intelligence_enabled" | "reply_drafts_enabled" | "reply_sending_enabled",
     enabled: boolean,
   ) {
     if (!selectedSlug) return;
@@ -285,6 +287,7 @@ export default function DashboardPage() {
           publishing_enabled: boolean;
           conversation_intelligence_enabled: boolean;
           reply_drafts_enabled: boolean;
+          reply_sending_enabled: boolean;
           approval_mode: string;
           default_languages: string[] | null;
         };
@@ -315,6 +318,40 @@ export default function DashboardPage() {
     }
   }
 
+  async function sendConversationReply(eventId: number) {
+    if (!selectedSlug || !conversationState?.reply_sending.active) return;
+
+    const event = conversationState.recent_events.find((candidate) => candidate.id === eventId);
+    const fallback = event?.reply_draft?.body ?? "";
+    const body = (replyEdits[eventId] ?? fallback).trim();
+
+    if (!body) {
+      setError("Reply text is required before sending.");
+      return;
+    }
+
+    setReplySendingId(eventId);
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/conversation-intelligence/${eventId}/reply/send`,
+        { body },
+      );
+      await loadConversation();
+      setReplyEdits((current) => {
+        const next = { ...current };
+        delete next[eventId];
+        return next;
+      });
+    } catch (caught) {
+      setError(errorMessage(caught));
+      await loadConversation().catch(() => undefined);
+    } finally {
+      setReplySendingId(null);
+    }
+  }
+
   async function loadPublisher(): Promise<PublisherState | null> {
     if (!selectedSlug) return null;
 
@@ -339,6 +376,7 @@ export default function DashboardPage() {
           publishing_enabled: boolean;
           conversation_intelligence_enabled: boolean;
           reply_drafts_enabled: boolean;
+          reply_sending_enabled: boolean;
           approval_mode: string;
           default_languages: string[] | null;
         };
@@ -1728,6 +1766,24 @@ export default function DashboardPage() {
               </button>
             </div>
             <div>
+              <span>Human reply sending</span>
+              <strong>{conversationState?.reply_sending.tenant_enabled ? "ON" : "OFF"}</strong>
+              <button
+                onClick={() =>
+                  setConversationSetting(
+                    "reply_sending_enabled",
+                    !conversationState?.reply_sending.tenant_enabled,
+                  )
+                }
+                disabled={conversationBusy || !conversationState?.reply_sending.global_enabled}
+              >
+                {conversationState?.reply_sending.tenant_enabled ? "Disable send" : "Enable send"}
+              </button>
+              <small>
+                Global gate {conversationState?.reply_sending.global_enabled ? "ON" : "OFF"}
+              </small>
+            </div>
+            <div>
               <span>Comments scope</span>
               <strong>{conversationState?.webhook.comments_scope ? "GRANTED" : "MISSING"}</strong>
               <small>instagram_business_manage_comments</small>
@@ -1833,14 +1889,91 @@ export default function DashboardPage() {
                         {event.reply_draft.channel.replaceAll("_", " ")} · {event.reply_draft.status.replaceAll("_", " ")}
                       </span>
                     </div>
-                    {event.reply_draft.body ? <p>{event.reply_draft.body}</p> : null}
+
+                    {event.reply_send?.status === "sent" ? (
+                      <div className="reply-send-success">
+                        <strong>Sent to Instagram</strong>
+                        <p>{event.reply_send.body}</p>
+                        <small>
+                          {event.reply_send.sent_at
+                            ? new Date(event.reply_send.sent_at).toLocaleString()
+                            : ""}
+                          {event.reply_send.approved_by
+                            ? ` · approved by ${event.reply_send.approved_by.name}`
+                            : ""}
+                        </small>
+                      </div>
+                    ) : (
+                      <>
+                        <textarea
+                          className="reply-editor"
+                          rows={4}
+                          maxLength={1000}
+                          value={replyEdits[event.id] ?? event.reply_draft.body ?? ""}
+                          onChange={(changeEvent) =>
+                            setReplyEdits((current) => ({
+                              ...current,
+                              [event.id]: changeEvent.target.value,
+                            }))
+                          }
+                          disabled={
+                            event.reply_draft.status === "no_reply" ||
+                            event.reply_send?.status === "sending" ||
+                            event.reply_send?.status === "uncertain"
+                          }
+                        />
+
+                        <div className="reply-send-row">
+                          <button
+                            className="reply-send-button"
+                            onClick={() => sendConversationReply(event.id)}
+                            disabled={
+                              replySendingId === event.id ||
+                              !conversationState?.reply_sending.active ||
+                              !event.reply_eligible ||
+                              event.reply_draft.status === "no_reply" ||
+                              event.reply_send?.status === "sending" ||
+                              event.reply_send?.status === "uncertain"
+                            }
+                          >
+                            {replySendingId === event.id
+                              ? "Sending…"
+                              : event.reply_send?.status === "failed"
+                                ? "Retry human send"
+                                : "Send to Instagram"}
+                          </button>
+                          <span>
+                            Human click required · Auto reply OFF
+                          </span>
+                        </div>
+                      </>
+                    )}
+
                     {event.reply_draft.rationale ? <small>{event.reply_draft.rationale}</small> : null}
+
                     {event.reply_draft.safety_flags.length ? (
                       <div className="reply-flags">
                         {event.reply_draft.safety_flags.map((flag) => <span key={flag}>{flag}</span>)}
                       </div>
                     ) : null}
-                    <em>Review only · no send action exists in this milestone.</em>
+
+                    {!event.reply_eligible ? (
+                      <p className="reply-send-warning">
+                        This event is not eligible for sending with the current Instagram permission/context.
+                      </p>
+                    ) : null}
+
+                    {event.reply_send?.last_error ? (
+                      <p className="reply-send-error">
+                        {event.reply_send.last_error}
+                      </p>
+                    ) : null}
+
+                    {event.reply_send?.status === "uncertain" ? (
+                      <p className="reply-send-warning">
+                        Delivery result is uncertain. Check Instagram manually before any retry to avoid duplicates.
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
 

@@ -25,6 +25,7 @@ export type Tenant = {
     publishing_enabled: boolean;
     conversation_intelligence_enabled: boolean;
     reply_drafts_enabled: boolean;
+    reply_sending_enabled: boolean;
     approval_mode: string;
     default_languages: string[] | null;
   } | null;
@@ -519,6 +520,18 @@ export type ConversationReplyDraft = {
   generated_at: string | null;
 };
 
+export type ConversationReplySend = {
+  id: number;
+  status: "pending" | "sending" | "sent" | "failed" | "uncertain";
+  channel: "private_dm" | "public_comment";
+  body: string;
+  attempt_count: number;
+  external_reply_id: string | null;
+  last_error: string | null;
+  sent_at: string | null;
+  approved_by: { id: number; name: string } | null;
+};
+
 export type ConversationEvent = {
   id: number;
   source_kind: "comment" | "dm";
@@ -531,11 +544,17 @@ export type ConversationEvent = {
   received_at: string | null;
   signal: ConversationSignal | null;
   reply_draft: ConversationReplyDraft | null;
+  reply_send: ConversationReplySend | null;
 };
 
 export type ConversationIntelligenceState = {
   enabled: boolean;
   reply_drafts_enabled: boolean;
+  reply_sending: {
+    global_enabled: boolean;
+    tenant_enabled: boolean;
+    active: boolean;
+  };
   auto_reply_enabled: boolean;
   webhook: {
     callback_url: string;
@@ -576,5 +595,7 @@ export type ConversationIntelligenceState = {
     sender_identity_sent_to_ai: boolean;
     raw_messages_used_by_director: boolean;
     auto_reply: boolean;
+    human_send_requires_click: boolean;
+    uncertain_sends_auto_retry: boolean;
   };
 };
