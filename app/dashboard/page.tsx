@@ -35,6 +35,12 @@ const AGENT_STAGES = [
   ["Publisher", "publisher"],
 ] as const;
 
+function autopilotStageLabel(stage: string): string {
+  const agent = AGENT_STAGES.find(([, key]) => key === stage);
+
+  return agent?.[0] ?? AUTOPILOT_STAGE_LABELS[stage] ?? stage.replaceAll("_", " ");
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse["data"] | null>(null);
@@ -978,7 +984,10 @@ export default function DashboardPage() {
                 <button
                   className="button ghost"
                   onClick={() => resumeAutopilot(autopilotStatus.latest_run!)}
-                  disabled={autopilotAction}
+                  disabled={
+                    autopilotAction ||
+                    autopilotStatus?.capabilities.autopilot_ready === false
+                  }
                 >
                   {autopilotAction ? "Resuming…" : "Resume failed cycle"}
                 </button>
@@ -989,6 +998,7 @@ export default function DashboardPage() {
                   disabled={
                     autopilotAction ||
                     !autopilotStatus?.capabilities.autopilot_enabled ||
+                    autopilotStatus?.capabilities.autopilot_ready === false ||
                     ["queued", "running"].includes(autopilotStatus?.latest_run?.status || "")
                   }
                 >
@@ -1003,6 +1013,16 @@ export default function DashboardPage() {
           {!autopilotStatus?.capabilities.autopilot_enabled ? (
             <div className="autopilot-notice">
               Autopilot is disabled for this tenant. Enable it in tenant settings before starting an automatic cycle.
+            </div>
+          ) : null}
+
+          {autopilotStatus?.capabilities.autopilot_enabled &&
+          autopilotStatus.capabilities.autopilot_ready === false ? (
+            <div className="autopilot-notice">
+              Autopilot is not ready. Missing prerequisites:{" "}
+              {(autopilotStatus.capabilities.missing_autopilot_stages ?? [])
+                .map(autopilotStageLabel)
+                .join(", ") || "configuration check required"}.
             </div>
           ) : null}
 
