@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -14,6 +14,9 @@ export default function DashboardPage() {
   const [connections, setConnections] = useState<SocialConnection[]>([]);
   const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
   const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
+  const [autopilotStatus, setAutopilotStatus] = useState<AutopilotStatus | null>(null);
+  const [autopilotAction, setAutopilotAction] = useState(false);
+  const [autopilotMessage, setAutopilotMessage] = useState("");
   const [director, setDirector] = useState<DirectorState | null>(null);
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
@@ -91,6 +94,29 @@ export default function DashboardPage() {
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
 
+  useEffect(() => {
+    if (!selectedSlug) {
+      setAutopilotStatus(null);
+      return;
+    }
+
+    loadAutopilot().catch((caught) => setError(errorMessage(caught)));
+  }, [selectedSlug]);
+
+  useEffect(() => {
+    const runStatus = autopilotStatus?.latest_run?.status;
+
+    if (!selectedSlug || !["queued", "running"].includes(runStatus ?? "")) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadAutopilot().catch((caught) => setError(errorMessage(caught)));
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, autopilotStatus?.latest_run?.status]);
+
   const selected = useMemo(
     () => me?.tenants.find((tenant) => tenant.slug === selectedSlug) ?? null,
     [me, selectedSlug],
@@ -136,6 +162,67 @@ export default function DashboardPage() {
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [instagram?.id, selectedSlug]);
+
+  async function loadAutopilot(): Promise<AutopilotStatus> {
+    if (!selectedSlug) {
+      throw new Error("No workspace selected.");
+    }
+
+    const { data } = await api.get<{ data: AutopilotStatus }>(
+      `/api/v1/tenants/${selectedSlug}/autopilot`,
+    );
+
+    setAutopilotStatus(data.data);
+    return data.data;
+  }
+
+  async function startAutopilot() {
+    if (!selectedSlug) return;
+
+    setAutopilotAction(true);
+    setAutopilotMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: AutopilotRun }>(
+        `/api/v1/tenants/${selectedSlug}/autopilot/run`,
+      );
+
+      setAutopilotStatus((current) => current
+        ? { ...current, latest_run: data.data }
+        : current);
+      setAutopilotMessage("Autopilot cycle queued. Progress is saved after every stage.");
+      await loadAutopilot();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setAutopilotAction(false);
+    }
+  }
+
+  async function resumeAutopilot(run: AutopilotRun) {
+    if (!selectedSlug) return;
+
+    setAutopilotAction(true);
+    setAutopilotMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: AutopilotRun }>(
+        `/api/v1/tenants/${selectedSlug}/autopilot/${run.id}/resume`,
+      );
+
+      setAutopilotStatus((current) => current
+        ? { ...current, latest_run: data.data }
+        : current);
+      setAutopilotMessage("Failed cycle resumed from its saved checkpoint.");
+      await loadAutopilot();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setAutopilotAction(false);
+    }
+  }
 
   async function loadKnowledge(): Promise<BusinessKnowledgeState | null> {
     if (!selectedSlug) return null;
