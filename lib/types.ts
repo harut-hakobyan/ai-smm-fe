@@ -454,3 +454,44 @@ export type ApprovalQueueState = {
   };
   items: ApprovalQueueItem[];
 };
+
+
+export type PublisherPublication = {
+  id: number;
+  status: string;
+  calendar_item_id: number;
+  scheduled_for: string | null;
+  attempt_count: number;
+  next_attempt_at: string | null;
+  instagram_media_id: string | null;
+  permalink: string | null;
+  last_error: string | null;
+  published_at: string | null;
+  draft: {
+    id: number;
+    version: number;
+    headline: string;
+    content_type: string;
+    language: string;
+  } | null;
+  visual: {
+    id: number;
+    version: number;
+    purpose: string;
+  } | null;
+};
+
+export type PublisherState = {
+  global_enabled: boolean;
+  tenant_enabled: boolean;
+  approval_mode: string;
+  instagram_connected: boolean;
+  instagram_username: string | null;
+  publish_scope_granted: boolean;
+  photo_ready: number;
+  unsupported_ready: number;
+  due_now: number;
+  publications: PublisherPublication[];
+  supported_content_types: string[];
+  publishing_active: boolean;
+};

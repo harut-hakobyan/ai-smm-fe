@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -19,6 +19,9 @@ export default function DashboardPage() {
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
   const [visualState, setVisualState] = useState<VisualAssetState | null>(null);
   const [approvalState, setApprovalState] = useState<ApprovalQueueState | null>(null);
+  const [publisherState, setPublisherState] = useState<PublisherState | null>(null);
+  const [publisherBusy, setPublisherBusy] = useState(false);
+  const [publisherRetryId, setPublisherRetryId] = useState<number | null>(null);
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
   const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
@@ -58,8 +61,9 @@ export default function DashboardPage() {
       api.get<{ data: ContentCalendarState }>(`/api/v1/tenants/${selectedSlug}/content-calendar`),
       api.get<{ data: VisualAssetState }>(`/api/v1/tenants/${selectedSlug}/visual-assets`),
       api.get<{ data: ApprovalQueueState }>(`/api/v1/tenants/${selectedSlug}/approval-queue`),
+      api.get<{ data: PublisherState }>(`/api/v1/tenants/${selectedSlug}/publisher`),
     ])
-      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse]) => {
+      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse]) => {
         setDetails(tenantResponse.data.data);
         setConnections(connectionsResponse.data.data);
         setDirector(directorResponse.data.data);
@@ -67,6 +71,7 @@ export default function DashboardPage() {
         setCalendarState(calendarResponse.data.data);
         setVisualState(visualResponse.data.data);
         setApprovalState(approvalResponse.data.data);
+        setPublisherState(publisherResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -241,10 +246,69 @@ export default function DashboardPage() {
 
       await loadCalendar();
       await loadApprovalQueue();
+      await loadPublisher();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setPlanningCalendar(false);
+    }
+  }
+
+  async function loadPublisher(): Promise<PublisherState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: PublisherState }>(
+      `/api/v1/tenants/${selectedSlug}/publisher`,
+    );
+    setPublisherState(data.data);
+
+    return data.data;
+  }
+
+  async function setTenantPublishing(enabled: boolean) {
+    if (!selectedSlug) return;
+
+    setPublisherBusy(true);
+    setError("");
+
+    try {
+      const { data } = await api.put<{
+        data: {
+          autopilot_enabled: boolean;
+          publishing_enabled: boolean;
+          approval_mode: string;
+          default_languages: string[] | null;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/settings`, {
+        publishing_enabled: enabled,
+      });
+
+      setDetails((current) =>
+        current ? { ...current, settings: data.data } : current,
+      );
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherBusy(false);
+    }
+  }
+
+  async function retryPublication(publicationId: number) {
+    if (!selectedSlug) return;
+
+    setPublisherRetryId(publicationId);
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/publisher/${publicationId}/retry`,
+      );
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherRetryId(null);
     }
   }
 
@@ -301,6 +365,7 @@ export default function DashboardPage() {
 
       setApprovalComments((current) => ({ ...current, [itemId]: "" }));
       await loadApprovalQueue();
+      await loadPublisher();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -355,6 +420,16 @@ export default function DashboardPage() {
       setGeneratingVisuals(false);
     }
   }
+
+  useEffect(() => {
+    if (!selectedSlug || !publisherState?.publishing_active) return;
+
+    const timer = window.setInterval(() => {
+      loadPublisher().catch((caught) => setError(errorMessage(caught)));
+    }, 15000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, publisherState?.publishing_active]);
 
   async function connectInstagram() {
     if (!selectedSlug) return;
@@ -479,6 +554,7 @@ export default function DashboardPage() {
           <a href="#calendar">Calendar</a>
           <a href="#visuals">Visuals</a>
           <a href="#approval">Approval</a>
+          <a href="#publisher">Publisher</a>
           <a href="#analytics">Analytics</a>
           <a href="#connections">Connections</a>
         </nav>
@@ -1235,7 +1311,11 @@ export default function DashboardPage() {
                 Later AI revisions cannot silently replace what you approved.
               </p>
             </div>
-            <span className="publisher-lock-badge">Publisher locked · no Instagram publishing</span>
+            <span className="publisher-lock-badge">
+              {publisherState?.publishing_active
+                ? "Publisher armed · scheduled photo publishing"
+                : "Publisher gated · no Instagram publishing"}
+            </span>
           </div>
 
           <div className="approval-stats">
@@ -1393,6 +1473,136 @@ export default function DashboardPage() {
                 <p>
                   Complete the Director → Drafts → Calendar → Visuals flow first. Only approved text + approved
                   visual combinations can pass this human gate.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="publisher-panel" id="publisher">
+          <div className="publisher-heading">
+            <div>
+              <p className="eyebrow">INSTAGRAM PUBLISHER</p>
+              <h2>Scheduled execution control</h2>
+              <p className="panel-copy">
+                Human-approved photo posts can publish only at their calendar time and only when both publishing
+                switches are ON. Carousel and Reel covers remain blocked until their full media payloads exist.
+              </p>
+            </div>
+            <span className={`publisher-state-badge ${publisherState?.publishing_active ? "publisher-state-live" : ""}`}>
+              {publisherState?.publishing_active ? "ARMED" : "SAFE / OFF"}
+            </span>
+          </div>
+
+          <div className="publisher-gates">
+            <div>
+              <span>Global kill switch</span>
+              <strong>{publisherState?.global_enabled ? "ON" : "OFF"}</strong>
+              <small>Server-controlled SOCIAL_PUBLISH_ENABLED</small>
+            </div>
+            <div>
+              <span>Tenant publishing</span>
+              <strong>{publisherState?.tenant_enabled ? "ON" : "OFF"}</strong>
+              <button
+                className={publisherState?.tenant_enabled ? "publisher-disable" : "publisher-enable"}
+                onClick={() => setTenantPublishing(!publisherState?.tenant_enabled)}
+                disabled={publisherBusy}
+              >
+                {publisherBusy
+                  ? "Saving…"
+                  : publisherState?.tenant_enabled
+                    ? "Disarm tenant"
+                    : "Arm tenant"}
+              </button>
+            </div>
+            <div>
+              <span>Instagram</span>
+              <strong>{publisherState?.instagram_connected ? "CONNECTED" : "NOT CONNECTED"}</strong>
+              <small>
+                {publisherState?.instagram_username ? `@${publisherState.instagram_username}` : "—"}
+              </small>
+            </div>
+            <div>
+              <span>Publish permission</span>
+              <strong>{publisherState?.publish_scope_granted ? "GRANTED" : "MISSING"}</strong>
+              <small>instagram_business_content_publish</small>
+            </div>
+          </div>
+
+          {!publisherState?.global_enabled ? (
+            <div className="publisher-warning">
+              <strong>Global kill switch is OFF.</strong>
+              <span>
+                Arming this tenant alone will not publish anything. The server-wide switch must also be explicitly enabled.
+              </span>
+            </div>
+          ) : null}
+
+          <div className="publisher-counts">
+            <span>Ready photos <strong>{publisherState?.photo_ready ?? 0}</strong></span>
+            <span>Due now <strong>{publisherState?.due_now ?? 0}</strong></span>
+            <span>Unsupported ready items <strong>{publisherState?.unsupported_ready ?? 0}</strong></span>
+            <span>Supported now <strong>{publisherState?.supported_content_types.join(", ") || "photo"}</strong></span>
+          </div>
+
+          <div className="publication-list">
+            {(publisherState?.publications ?? []).map((publication) => (
+              <article className="publication-row" key={publication.id}>
+                <div className="publication-main">
+                  <div>
+                    <span>Publication #{publication.id}</span>
+                    <h3>{publication.draft?.headline || "Instagram photo"}</h3>
+                  </div>
+                  <span className={`publication-status publication-status-${publication.status}`}>
+                    {publication.status.replaceAll("_", " ")}
+                  </span>
+                </div>
+
+                <div className="publication-meta">
+                  <span>Scheduled {publication.scheduled_for ? new Date(publication.scheduled_for).toLocaleString() : "—"}</span>
+                  <span>Text v{publication.draft?.version ?? "—"}</span>
+                  <span>Visual v{publication.visual?.version ?? "—"}</span>
+                  <span>Attempts {publication.attempt_count}</span>
+                </div>
+
+                {publication.last_error ? (
+                  <p className="publication-error">{publication.last_error}</p>
+                ) : null}
+
+                {publication.status === "published" ? (
+                  <div className="publication-success">
+                    <strong>Published</strong>
+                    <span>
+                      {publication.published_at
+                        ? new Date(publication.published_at).toLocaleString()
+                        : ""}
+                    </span>
+                    {publication.permalink ? (
+                      <a href={publication.permalink} target="_blank" rel="noreferrer">
+                        Open on Instagram
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {["failed", "retry_scheduled", "reconcile_required"].includes(publication.status) ? (
+                  <button
+                    className="publisher-retry"
+                    onClick={() => retryPublication(publication.id)}
+                    disabled={publisherRetryId === publication.id}
+                  >
+                    {publisherRetryId === publication.id ? "Retrying…" : "Retry safely"}
+                  </button>
+                ) : null}
+              </article>
+            ))}
+
+            {!publisherState?.publications.length ? (
+              <div className="empty-publisher-state">
+                <strong>No publication attempts yet</strong>
+                <p>
+                  Once an approved photo reaches its scheduled time and both switches are enabled, the scheduler
+                  creates one idempotent publication and sends it through Instagram&apos;s container flow.
                 </p>
               </div>
             ) : null}
