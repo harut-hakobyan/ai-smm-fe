@@ -166,7 +166,7 @@ export type DirectorState = {
   };
   agents: Array<{
     name: string;
-    status: "installed" | "pending" | "disabled";
+    status: "installed" | "pending" | "disabled" | "enabled" | "manual";
     mode: string | null;
   }>;
 };
