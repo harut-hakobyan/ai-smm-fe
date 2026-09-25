@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - "feature/**"
+      - "fix/**"
   workflow_dispatch:
 
 concurrency:
