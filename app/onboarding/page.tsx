@@ -31,6 +31,7 @@ export default function OnboardingPage() {
     phone: "",
     city: "",
     brand_tone: "",
+    ai_instructions: "",
   });
 
   const [knowledgeForm, setKnowledgeForm] = useState({
@@ -108,6 +109,7 @@ export default function OnboardingPage() {
           phone: business?.phone ?? "",
           city: business?.city ?? "",
           brand_tone: business?.brand_tone ?? "",
+          ai_instructions: business?.ai_instructions ?? "",
         });
       })
       .catch((caught) => setError(errorMessage(caught)));
@@ -132,6 +134,7 @@ export default function OnboardingPage() {
         phone: profile.phone.trim() || null,
         city: profile.city.trim() || null,
         brand_tone: profile.brand_tone.trim() || null,
+        ai_instructions: profile.ai_instructions.trim() || null,
       });
       await reloadKnowledge();
       setStep(2);
@@ -370,6 +373,19 @@ export default function OnboardingPage() {
                   maxLength={15000}
                 />
                 <small>{profile.brand_tone.length.toLocaleString()} / 15,000 characters</small>
+              </label>
+              <label className="span-2">
+                AI SMM instructions <span className="optional">optional</span>
+                <textarea
+                  rows={8}
+                  value={profile.ai_instructions}
+                  onChange={(event) => profileField("ai_instructions", event.target.value)}
+                  placeholder="Example: Act as a senior SMM strategist and performance marketer. Prioritize qualified reach, engagement, inquiries and sales. Analyze performance before choosing content. Avoid generic AI language and repetitive ideas..."
+                  maxLength={15000}
+                />
+                <small>
+                  Owner instructions for the AI marketing team · {profile.ai_instructions.length.toLocaleString()} / 15,000 characters
+                </small>
               </label>
             </div>
 
