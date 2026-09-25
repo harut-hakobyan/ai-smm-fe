@@ -337,6 +337,8 @@ export default function DashboardPage() {
         data: {
           autopilot_enabled: boolean;
           publishing_enabled: boolean;
+          conversation_intelligence_enabled: boolean;
+          reply_drafts_enabled: boolean;
           approval_mode: string;
           default_languages: string[] | null;
         };
