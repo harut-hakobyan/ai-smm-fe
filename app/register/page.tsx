@@ -47,13 +47,15 @@ export default function RegisterPage() {
 
     try {
       await ensureCsrfCookie();
-      await api.post("/api/v1/auth/register", {
+      const { data } = await api.post<{
+        data: { tenant: { slug: string } };
+      }>("/api/v1/auth/register", {
         ...form,
         industry: form.industry || null,
         website: form.website || null,
         languages,
       });
-      router.replace("/dashboard");
+      router.replace(`/onboarding?workspace=${encodeURIComponent(data.data.tenant.slug)}`);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
