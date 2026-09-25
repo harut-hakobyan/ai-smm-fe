@@ -109,3 +109,61 @@ export type InstagramPerformance = {
     total_interactions: number | null;
   } | null;
 };
+
+export type DirectorRecommendation = {
+  target_audience: string;
+  funnel_stage: string;
+  content_pillar: string;
+  content_type: "photo" | "carousel" | "reel";
+  language: string;
+  angle: string;
+  rationale: string;
+  evidence: string[];
+};
+
+export type DirectorResult = {
+  status: "ready" | "insufficient_data";
+  confidence: "low" | "medium" | "high";
+  summary: string;
+  priorities: string[];
+  schedule_guidance: {
+    recommended_posts_per_week: number;
+    cadence: "lighter" | "steady" | "heavier";
+    preferred_formats: Array<"photo" | "carousel" | "reel">;
+    rationale: string;
+  };
+  recommendations: DirectorRecommendation[];
+  risks: string[];
+  next_actions: string[];
+};
+
+export type DirectorRun = {
+  id: number;
+  tenant_id: number;
+  status: "queued" | "starting" | "running" | "completed" | "failed";
+  request: Record<string, unknown> | null;
+  result: DirectorResult | null;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type DirectorState = {
+  shadow_mode: boolean;
+  configured: boolean;
+  enabled: boolean;
+  model: string;
+  latest_run: DirectorRun | null;
+  recent_runs: DirectorRun[];
+  learning: {
+    patterns: number;
+    reliable_patterns: number;
+    last_refreshed_at: string | null;
+  };
+  agents: Array<{
+    name: string;
+    status: "installed" | "pending" | "disabled";
+    mode: string | null;
+  }>;
+};

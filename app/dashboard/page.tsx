@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
-import type { InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
+import type { DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -14,6 +14,8 @@ export default function DashboardPage() {
   const [connections, setConnections] = useState<SocialConnection[]>([]);
   const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
   const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
+  const [director, setDirector] = useState<DirectorState | null>(null);
+  const [runningDirector, setRunningDirector] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -42,10 +44,12 @@ export default function DashboardPage() {
     Promise.all([
       api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`),
       api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
+      api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
     ])
-      .then(([tenantResponse, connectionsResponse]) => {
+      .then(([tenantResponse, connectionsResponse, directorResponse]) => {
         setDetails(tenantResponse.data.data);
         setConnections(connectionsResponse.data.data);
+        setDirector(directorResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -83,6 +87,45 @@ export default function DashboardPage() {
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [instagram?.id, selectedSlug]);
+
+  async function loadDirector(): Promise<DirectorState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: DirectorState }>(
+      `/api/v1/tenants/${selectedSlug}/director`,
+    );
+    setDirector(data.data);
+
+    return data.data;
+  }
+
+  async function runDirector() {
+    if (!selectedSlug || !director?.configured || !director.enabled) return;
+
+    setRunningDirector(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: DirectorRun }>(
+        `/api/v1/tenants/${selectedSlug}/director/run`,
+      );
+      const runId = data.data.id;
+
+      for (let attempt = 0; attempt < 70; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        const state = await loadDirector();
+        const latest = state?.latest_run;
+
+        if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
+          break;
+        }
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setRunningDirector(false);
+    }
+  }
 
   async function connectInstagram() {
     if (!selectedSlug) return;
@@ -320,22 +363,114 @@ export default function DashboardPage() {
         ) : null}
 
         <section className="panel-grid">
-          <article className="panel" id="agents">
+          <article className="panel director-panel" id="agents">
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">COMING NEXT</p>
+                <p className="eyebrow">SHADOW MODE</p>
                 <h2>AI agent team</h2>
               </div>
               <span className="crown">♛</span>
             </div>
+
             <div className="agent-list">
-              {["SMM Director", "Strategist", "Creator", "Critic", "Publisher", "Learning"].map((agent) => (
-                <div className="agent-row" key={agent}>
-                  <span>{agent}</span>
-                  <em>Not installed yet</em>
+              {(director?.agents ?? [
+                { name: "SMM Director", status: "installed", mode: "shadow" },
+                { name: "Strategist", status: "installed", mode: "director_strategy" },
+                { name: "Learning", status: "installed", mode: "performance_patterns" },
+                { name: "Creator", status: "pending", mode: null },
+                { name: "Critic", status: "pending", mode: null },
+                { name: "Publisher", status: "disabled", mode: "safety_lock" },
+              ]).map((agent) => (
+                <div className="agent-row" key={agent.name}>
+                  <span>{agent.name}</span>
+                  <em className={agent.status === "installed" ? "agent-ready" : ""}>
+                    {agent.status === "installed"
+                      ? agent.mode?.replaceAll("_", " ") || "installed"
+                      : agent.status === "disabled"
+                        ? "Safety locked"
+                        : "Next milestone"}
+                  </em>
                 </div>
               ))}
             </div>
+
+            <div className="director-controls">
+              <div>
+                <strong>Director · {director?.model || "GPT"}</strong>
+                <p className="panel-copy">
+                  {director?.configured
+                    ? `Learning: ${director.learning.patterns} patterns · ${director.learning.reliable_patterns} reliable`
+                    : "OpenAI API key is not configured on this isolated server yet."}
+                </p>
+              </div>
+              <button
+                className="director-run-button"
+                onClick={runDirector}
+                disabled={
+                  runningDirector ||
+                  !director?.configured ||
+                  !director.enabled ||
+                  !instagram
+                }
+              >
+                {runningDirector ||
+                ["queued", "starting", "running"].includes(director?.latest_run?.status || "")
+                  ? "Director running…"
+                  : "Run Shadow Director"}
+              </button>
+            </div>
+
+            {director?.latest_run ? (
+              <div className="director-output">
+                <div className="director-output-head">
+                  <span>Latest run</span>
+                  <strong>{director.latest_run.status}</strong>
+                  {director.latest_run.result?.confidence ? (
+                    <em>{director.latest_run.result.confidence} confidence</em>
+                  ) : null}
+                </div>
+
+                {director.latest_run.error ? (
+                  <p className="inline-error">{director.latest_run.error}</p>
+                ) : null}
+
+                {director.latest_run.result ? (
+                  <>
+                    <p className="director-summary">{director.latest_run.result.summary}</p>
+
+                    <div className="director-cadence">
+                      <span>7-day cadence</span>
+                      <strong>
+                        {director.latest_run.result.schedule_guidance.recommended_posts_per_week} posts ·{" "}
+                        {director.latest_run.result.schedule_guidance.cadence}
+                      </strong>
+                      <small>
+                        {director.latest_run.result.schedule_guidance.preferred_formats.join(" · ")}
+                      </small>
+                    </div>
+
+                    <div className="director-recommendations">
+                      {director.latest_run.result.recommendations.map((recommendation, index) => (
+                        <div className="director-recommendation" key={`${recommendation.angle}-${index}`}>
+                          <span>
+                            {recommendation.language.toUpperCase()} · {recommendation.content_type} ·{" "}
+                            {recommendation.funnel_stage}
+                          </span>
+                          <strong>{recommendation.angle}</strong>
+                          <p>{recommendation.rationale}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="panel-copy">
+                    {director.latest_run.status === "failed"
+                      ? "The Director run failed. See the error above."
+                      : "The queued Director is reviewing this tenant's business profile, Instagram evidence and learning patterns."}
+                  </p>
+                )}
+              </div>
+            ) : null}
           </article>
 
           <article className="panel" id="connections">

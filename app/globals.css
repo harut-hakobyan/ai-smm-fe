@@ -379,3 +379,95 @@ input:focus, select:focus { border-color: var(--accent); }
   .performance-grid { grid-template-columns: 1fr; }
   .top-media-stats { text-align: left; }
 }
+
+.director-panel { min-height: 420px; }
+.agent-ready { color: var(--accent) !important; }
+.director-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 16px;
+  padding: 15px;
+  border: 1px solid rgba(141,255,180,.12);
+  border-radius: 12px;
+  background: rgba(141,255,180,.035);
+}
+.director-controls strong { display: block; }
+.director-controls p { margin: 5px 0 0; font-size: 12px; }
+.director-run-button {
+  flex: 0 0 auto;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+  border-radius: 9px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.director-run-button:disabled { opacity: .45; cursor: not-allowed; }
+.director-output {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.director-output-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.director-output-head strong {
+  color: var(--text);
+  text-transform: capitalize;
+}
+.director-output-head em {
+  color: var(--accent);
+  font-style: normal;
+}
+.director-summary {
+  color: #e3e7ed;
+  line-height: 1.55;
+  margin: 13px 0;
+}
+.director-cadence {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: rgba(255,255,255,.025);
+  border-radius: 10px;
+}
+.director-cadence span,
+.director-cadence small { color: var(--muted); }
+.director-recommendations {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.director-recommendation {
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.05);
+  border-radius: 10px;
+  background: rgba(0,0,0,.13);
+}
+.director-recommendation > span {
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: .07em;
+}
+.director-recommendation > strong {
+  display: block;
+  margin-top: 6px;
+}
+.director-recommendation p {
+  color: var(--muted);
+  line-height: 1.45;
+  margin: 7px 0 0;
+  font-size: 13px;
+}
+
+@media (max-width: 620px) {
+  .director-controls { align-items: stretch; flex-direction: column; }
+  .director-run-button { width: 100%; }
+}
