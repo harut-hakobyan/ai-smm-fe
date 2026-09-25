@@ -1051,7 +1051,7 @@ export default function DashboardPage() {
 
   if (!me) {
     return (
-      <main className={`dashboard-shell dashboard-page-${activeSection}`}>
+      <main className="dashboard-shell">
         <div className="loading-card">{error || "Loading control center…"}</div>
       </main>
     );
@@ -1065,7 +1065,7 @@ export default function DashboardPage() {
   const settings = details?.settings;
 
   return (
-    <main className="dashboard-shell">
+    <main className={`dashboard-shell dashboard-page-${activeSection}`}>
       <aside className="sidebar">
         <Link href="/" className="wordmark">AI SMM</Link>
 
