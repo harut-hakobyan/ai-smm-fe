@@ -564,6 +564,19 @@ export type ConversationIntelligenceState = {
     username: string | null;
     comments_scope: boolean;
     messages_scope: boolean;
+    subscribed_fields: string[];
+    subscription_checked_at: string | null;
+    last_webhook_at: string | null;
+    last_reconciled_at: string | null;
+    reconcile_stats: {
+      comments_fetched: number;
+      dms_fetched: number;
+      created: number;
+      duplicates: number;
+      comment_errors: number;
+      dm_errors: number;
+    } | null;
+    reconcile_error: string | null;
   };
   stats: {
     signals: number;

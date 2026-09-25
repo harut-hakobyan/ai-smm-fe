@@ -2092,6 +2092,59 @@ export default function DashboardPage() {
             </span>
           </div>
 
+          <div className="inbox-diagnostics">
+            <div>
+              <span>Meta subscription</span>
+              <strong>
+                {conversationState?.webhook.subscribed_fields?.length
+                  ? conversationState.webhook.subscribed_fields.join(" + ")
+                  : "Not confirmed"}
+              </strong>
+              <small>
+                {conversationState?.webhook.subscription_checked_at
+                  ? `Checked ${new Date(conversationState.webhook.subscription_checked_at).toLocaleString()}`
+                  : "No subscription check stored yet"}
+              </small>
+            </div>
+            <div>
+              <span>Last webhook delivery</span>
+              <strong>
+                {conversationState?.webhook.last_webhook_at
+                  ? new Date(conversationState.webhook.last_webhook_at).toLocaleString()
+                  : "No real delivery yet"}
+              </strong>
+              <small>Updated when Meta reaches this tenant webhook.</small>
+            </div>
+            <div>
+              <span>Last reconciliation</span>
+              <strong>
+                {conversationState?.webhook.last_reconciled_at
+                  ? new Date(conversationState.webhook.last_reconciled_at).toLocaleString()
+                  : "Not run yet"}
+              </strong>
+              <small>Automatic recovery runs every 10 minutes.</small>
+            </div>
+            <div>
+              <span>Recovery result</span>
+              <strong>
+                {conversationState?.webhook.reconcile_stats
+                  ? `${conversationState.webhook.reconcile_stats.created} recovered · ${conversationState.webhook.reconcile_stats.duplicates} duplicates`
+                  : "No result yet"}
+              </strong>
+              <small>
+                {conversationState?.webhook.reconcile_stats
+                  ? `${conversationState.webhook.reconcile_stats.comments_fetched} comments · ${conversationState.webhook.reconcile_stats.dms_fetched} DMs`
+                  : "Webhook remains the primary ingestion path."}
+              </small>
+            </div>
+          </div>
+
+          {conversationState?.webhook.reconcile_error ? (
+            <div className="diagnostic-warning">
+              Conversation recovery warning: {conversationState.webhook.reconcile_error}
+            </div>
+          ) : null}
+
           <div className="conversation-stats">
             <div><span>Signals</span><strong>{conversationState?.stats.signals ?? 0}</strong></div>
             <div><span>Comments</span><strong>{conversationState?.stats.comments ?? 0}</strong></div>

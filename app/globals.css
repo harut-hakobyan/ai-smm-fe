@@ -2241,3 +2241,46 @@ input:focus, select:focus { border-color: var(--accent); }
   opacity:.45;
   cursor:not-allowed;
 }
+
+
+.inbox-diagnostics {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:9px;
+  margin-top:10px;
+}
+.inbox-diagnostics > div {
+  padding:11px 12px;
+  border:1px solid rgba(255,255,255,.05);
+  border-radius:10px;
+  background:rgba(0,0,0,.11);
+}
+.inbox-diagnostics span,
+.inbox-diagnostics small {
+  display:block;
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.4;
+}
+.inbox-diagnostics strong {
+  display:block;
+  margin:5px 0;
+  color:#e3e8ee;
+  font-size:12px;
+  overflow-wrap:anywhere;
+}
+.diagnostic-warning {
+  margin-top:9px;
+  padding:10px 11px;
+  border:1px solid rgba(255,207,142,.2);
+  border-radius:9px;
+  background:rgba(255,207,142,.04);
+  color:#ffcf8e;
+  font-size:11px;
+}
+@media (max-width:950px) {
+  .inbox-diagnostics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:620px) {
+  .inbox-diagnostics { grid-template-columns:1fr; }
+}
