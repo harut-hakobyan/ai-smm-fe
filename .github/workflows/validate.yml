@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - "feature/**"
+      - "fix/**"
   workflow_dispatch:
 
 concurrency:
@@ -14,7 +15,7 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, ai-smm-prod, frontend]
     timeout-minutes: 20
 
     steps:
