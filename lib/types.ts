@@ -619,4 +619,5 @@ export type BusinessKnowledgeItem = {
 export type BusinessKnowledgeState = {
   items: BusinessKnowledgeItem[];
   kinds: Array<BusinessKnowledgeItem["kind"]>;
+  website: string | null;
 };

@@ -26,7 +26,8 @@ export default function DashboardPage() {
   const [knowledgeTitle, setKnowledgeTitle] = useState("");
   const [knowledgeContent, setKnowledgeContent] = useState("");
   const [knowledgeLanguage, setKnowledgeLanguage] = useState("");
-  const [knowledgeBusy, setKnowledgeBusy] = useState<number | "create" | null>(null);
+  const [knowledgeBusy, setKnowledgeBusy] = useState<number | "create" | "import" | null>(null);
+  const [knowledgeMessage, setKnowledgeMessage] = useState("");
   const [conversationBusy, setConversationBusy] = useState(false);
   const [replySendingId, setReplySendingId] = useState<number | null>(null);
   const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
@@ -145,6 +146,40 @@ export default function DashboardPage() {
     setKnowledgeState(data.data);
 
     return data.data;
+  }
+
+  async function importWebsiteKnowledge() {
+    if (!selectedSlug || !knowledgeState?.website) return;
+
+    setKnowledgeBusy("import");
+    setKnowledgeMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{
+        data: {
+          website: string;
+          pages_discovered: number;
+          pages_scanned: number;
+          candidates_created: number;
+          candidates_updated: number;
+          verified_preserved: number;
+          errors: Array<{ url: string; error: string }>;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/business-knowledge/import-website`);
+
+      await loadKnowledge();
+      setKnowledgeMessage(
+        `Scanned ${data.data.pages_scanned} page(s) · ` +
+        `${data.data.candidates_created} new candidate(s) · ` +
+        `${data.data.candidates_updated} refreshed · ` +
+        `${data.data.verified_preserved} verified item(s) preserved.`,
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setKnowledgeBusy(null);
+    }
   }
 
   async function createKnowledgeItem() {
@@ -874,10 +909,41 @@ export default function DashboardPage() {
                 Add only information the business owner confirms as true.
               </p>
             </div>
-            <span className="knowledge-count">
-              {(knowledgeState?.items.filter((item) => item.active).length ?? 0)} active
-            </span>
+            <div className="knowledge-heading-actions">
+              <span className="knowledge-count">
+                {(knowledgeState?.items.filter((item) => item.active).length ?? 0)} active
+              </span>
+              {knowledgeState?.website ? (
+                <button
+                  className="knowledge-import"
+                  onClick={importWebsiteKnowledge}
+                  disabled={knowledgeBusy === "import"}
+                >
+                  {knowledgeBusy === "import" ? "Importing…" : "Import website candidates"}
+                </button>
+              ) : null}
+            </div>
           </div>
+
+          {knowledgeState?.website ? (
+            <div className="knowledge-import-note">
+              <div>
+                <strong>Website source</strong>
+                <a href={knowledgeState.website} target="_blank" rel="noreferrer">
+                  {knowledgeState.website}
+                </a>
+              </div>
+              <p>
+                Imported pages are unverified and inactive until you review and explicitly verify them.
+              </p>
+              {knowledgeMessage ? <small>{knowledgeMessage}</small> : null}
+            </div>
+          ) : (
+            <div className="knowledge-import-note">
+              <strong>Instagram-first workspace</strong>
+              <p>No website is required. Add owner-confirmed facts manually below.</p>
+            </div>
+          )}
 
           <div className="knowledge-form">
             <select
@@ -937,15 +1003,35 @@ export default function DashboardPage() {
                     <span>{item.kind}{item.language ? ` · ${item.language.toUpperCase()}` : ""}</span>
                     <strong>{item.title}</strong>
                   </div>
-                  <span>{item.active ? "VERIFIED · ACTIVE" : "INACTIVE"}</span>
+                  <span>
+                    {item.active
+                      ? "VERIFIED · ACTIVE"
+                      : item.verified_at
+                        ? "VERIFIED · INACTIVE"
+                        : "NEEDS REVIEW"}
+                  </span>
                 </div>
                 <p>{item.content}</p>
+                {item.source_url ? (
+                  <a
+                    className="knowledge-source-link"
+                    href={item.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Source: {item.source_url}
+                  </a>
+                ) : null}
                 <div className="knowledge-item-actions">
                   <button
                     onClick={() => setKnowledgeActive(item.id, !item.active)}
                     disabled={knowledgeBusy === item.id}
                   >
-                    {item.active ? "Disable" : "Enable"}
+                    {item.active
+                      ? "Disable"
+                      : item.verified_at
+                        ? "Enable"
+                        : "Verify & use"}
                   </button>
                   <button
                     className="knowledge-delete"
@@ -965,10 +1051,11 @@ export default function DashboardPage() {
 
             {!knowledgeState?.items.length ? (
               <div className="empty-knowledge-state">
-                <strong>No verified business knowledge yet</strong>
+                <strong>No business knowledge yet</strong>
                 <p>
-                  Add services, products, prices, FAQs, offers, policies, and operational facts before
-                  asking AI to make concrete business claims.
+                  {knowledgeState?.website
+                    ? "Import website candidates or add owner-confirmed facts manually. Imported candidates stay untrusted until you verify them."
+                    : "Add services, products, prices, FAQs, offers, policies, and operational facts before asking AI to make concrete business claims."}
                 </p>
               </div>
             ) : null}
