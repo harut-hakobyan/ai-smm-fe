@@ -356,7 +356,9 @@ export default function OnboardingPage() {
                   value={profile.description}
                   onChange={(event) => profileField("description", event.target.value)}
                   placeholder="What the business does, who it serves, and what makes it different."
+                  maxLength={15000}
                 />
+                <small>{profile.description.length.toLocaleString()} / 15,000 characters</small>
               </label>
               <label className="span-2">
                 Brand tone
@@ -365,7 +367,9 @@ export default function OnboardingPage() {
                   value={profile.brand_tone}
                   onChange={(event) => profileField("brand_tone", event.target.value)}
                   placeholder="Friendly, concise, premium, practical..."
+                  maxLength={15000}
                 />
+                <small>{profile.brand_tone.length.toLocaleString()} / 15,000 characters</small>
               </label>
             </div>
 
