@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
 import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
@@ -35,6 +35,32 @@ const AGENT_STAGES = [
   ["Publisher", "publisher"],
 ] as const;
 
+const DASHBOARD_NAV = [
+  ["overview", "Overview", "/dashboard"],
+  ["autopilot", "Autopilot", "/dashboard/autopilot"],
+  ["media-library", "Media Library", "/dashboard/media-library"],
+  ["knowledge", "Knowledge", "/dashboard/knowledge"],
+  ["agents", "AI agents", "/dashboard/agents"],
+  ["content", "Content", "/dashboard/content"],
+  ["calendar", "Calendar", "/dashboard/calendar"],
+  ["visuals", "Visuals", "/dashboard/visuals"],
+  ["approval", "Approval", "/dashboard/approval"],
+  ["publisher", "Publisher", "/dashboard/publisher"],
+  ["inbox", "Inbox", "/dashboard/inbox"],
+  ["analytics", "Analytics", "/dashboard/analytics"],
+  ["connections", "Connections", "/dashboard/connections"],
+] as const;
+
+type DashboardSection = typeof DASHBOARD_NAV[number][0];
+
+function dashboardSectionFromPath(pathname: string): DashboardSection {
+  const segment = pathname.split("/").filter(Boolean)[1] ?? "overview";
+
+  return DASHBOARD_NAV.some(([key]) => key === segment)
+    ? segment as DashboardSection
+    : "overview";
+}
+
 function autopilotStageLabel(stage: string): string {
   const agent = AGENT_STAGES.find(([, key]) => key === stage);
 
@@ -43,6 +69,8 @@ function autopilotStageLabel(stage: string): string {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const pathname = usePathname();
+  const activeSection = dashboardSectionFromPath(pathname);
   const [me, setMe] = useState<MeResponse["data"] | null>(null);
   const [selectedSlug, setSelectedSlug] = useState("");
   const [details, setDetails] = useState<Tenant | null>(null);
@@ -91,7 +119,9 @@ export default function DashboardPage() {
     api.get<MeResponse>("/api/v1/me")
       .then(({ data }) => {
         setMe(data.data);
-        setSelectedSlug(data.data.tenants[0]?.slug ?? "");
+        const storedSlug = window.sessionStorage.getItem("ai-smm-workspace");
+        const storedTenant = data.data.tenants.find((tenant) => tenant.slug === storedSlug);
+        setSelectedSlug(storedTenant?.slug ?? data.data.tenants[0]?.slug ?? "");
       })
       .catch((caught) => {
         if ((caught as { response?: { status?: number } }).response?.status === 401) {
@@ -101,6 +131,12 @@ export default function DashboardPage() {
         setError(errorMessage(caught));
       });
   }, [router]);
+
+  useEffect(() => {
+    if (selectedSlug) {
+      window.sessionStorage.setItem("ai-smm-workspace", selectedSlug);
+    }
+  }, [selectedSlug]);
 
   useEffect(() => {
     if (!selectedSlug) return;
@@ -1029,7 +1065,7 @@ export default function DashboardPage() {
   const settings = details?.settings;
 
   return (
-    <main className="dashboard-shell">
+    <main className={`dashboard-shell dashboard-page-${activeSection}`}>
       <aside className="sidebar">
         <Link href="/" className="wordmark">AI SMM</Link>
 
@@ -1043,19 +1079,15 @@ export default function DashboardPage() {
         </div>
 
         <nav>
-          <a className="active" href="#overview">Overview</a>
-          <a href="#autopilot">Autopilot</a>
-          <a href="#media-library">Media Library</a>
-          <a href="#knowledge">Knowledge</a>
-          <a href="#agents">AI agents</a>
-          <a href="#content">Content</a>
-          <a href="#calendar">Calendar</a>
-          <a href="#visuals">Visuals</a>
-          <a href="#approval">Approval</a>
-          <a href="#publisher">Publisher</a>
-          <a href="#inbox">Inbox</a>
-          <a href="#analytics">Analytics</a>
-          <a href="#connections">Connections</a>
+          {DASHBOARD_NAV.map(([key, label, href]) => (
+            <Link
+              key={key}
+              className={activeSection === key ? "active" : ""}
+              href={href}
+            >
+              {label}
+            </Link>
+          ))}
           <Link href={`/onboarding?workspace=${encodeURIComponent(selectedSlug)}`}>Business & AI setup</Link>
         </nav>
 
@@ -1065,7 +1097,9 @@ export default function DashboardPage() {
       <section className="dashboard-content">
         <header className="dashboard-header">
           <div>
-            <p className="eyebrow">CONTROL CENTER</p>
+            <p className="eyebrow">
+              CONTROL CENTER · {DASHBOARD_NAV.find(([key]) => key === activeSection)?.[1]?.toUpperCase()}
+            </p>
             <h1>{selected?.name ?? "Workspace"}</h1>
             <p>
               {profile?.industry || "Business profile"} · {details?.timezone || selected?.timezone}
@@ -1079,7 +1113,7 @@ export default function DashboardPage() {
 
         {error ? <div className="inline-error">{error}</div> : null}
 
-        <section className="metric-grid" id="overview">
+        <section className={`metric-grid ${activeSection === "overview" ? "" : "dashboard-section-hidden"}`} id="overview">
           <article className="metric-card">
             <span>Operating mode</span>
             <strong>{autopilotStatus?.capabilities.mode || (settings?.autopilot_enabled ? "enabled" : "manual")}</strong>
@@ -1130,7 +1164,7 @@ export default function DashboardPage() {
           </article>
         </section>
 
-        <section className="autopilot-panel" id="autopilot">
+        <section className={`autopilot-panel ${activeSection === "autopilot" ? "" : "dashboard-section-hidden"}`} id="autopilot">
           <div className="autopilot-heading">
             <div>
               <p className="eyebrow">RESUMABLE ORCHESTRATION</p>
@@ -1260,7 +1294,7 @@ export default function DashboardPage() {
         </section>
 
         {instagram && instagramPerformance ? (
-          <section className="performance-panel" id="analytics">
+          <section className={`performance-panel ${activeSection === "analytics" ? "" : "dashboard-section-hidden"}`} id="analytics">
             <div className="performance-heading">
               <div>
                 <p className="eyebrow">INSTAGRAM INTELLIGENCE</p>
@@ -1331,7 +1365,7 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        <section className="media-library-panel" id="media-library">
+        <section className={`media-library-panel ${activeSection === "media-library" ? "" : "dashboard-section-hidden"}`} id="media-library">
           <div className="media-library-heading">
             <div>
               <p className="eyebrow">REAL BUSINESS MEDIA</p>
@@ -1477,6 +1511,26 @@ export default function DashboardPage() {
                           <span key={tag}>{tag}</span>
                         ))}
                       </div>
+                      {asset.analysis.seasonality ? (
+                        <div className="media-seasonality">
+                          <div>
+                            <strong>Season fit</strong>
+                            <span>{asset.analysis.seasonality.replaceAll("_", " ")}</span>
+                          </div>
+                          {(asset.analysis.seasonal_fit ?? []).length ? (
+                            <div className="media-season-chips">
+                              {(asset.analysis.seasonal_fit ?? []).map((season) => (
+                                <span key={season}>{season.replaceAll("_", " ")}</span>
+                              ))}
+                            </div>
+                          ) : null}
+                          {(asset.analysis.occasion_fit ?? []).length ? (
+                            <small>
+                              Occasions: {(asset.analysis.occasion_fit ?? []).slice(0, 4).join(" · ")}
+                            </small>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {(asset.analysis.content_opportunities ?? []).length ? (
                         <div className="media-opportunities">
                           <strong>Content opportunities</strong>
@@ -1549,7 +1603,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="knowledge-panel" id="knowledge">
+        <section className={`knowledge-panel ${activeSection === "knowledge" ? "" : "dashboard-section-hidden"}`} id="knowledge">
           <div className="knowledge-heading">
             <div>
               <p className="eyebrow">VERIFIED BUSINESS FACTS</p>
@@ -1712,8 +1766,8 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="panel-grid">
-          <article className="panel director-panel" id="agents">
+        <section className={`panel-grid ${["agents", "connections"].includes(activeSection) ? "" : "dashboard-section-hidden"}`}>
+          <article className={`panel director-panel ${activeSection === "agents" ? "" : "dashboard-section-hidden"}`} id="agents">
             <div className="panel-heading">
               <div>
                 <p className="eyebrow">{(autopilotStatus?.capabilities.mode || "strategy").toUpperCase()} MODE</p>
@@ -1816,7 +1870,7 @@ export default function DashboardPage() {
             ) : null}
           </article>
 
-          <article className="panel" id="connections">
+          <article className={`panel ${activeSection === "connections" ? "" : "dashboard-section-hidden"}`} id="connections">
             <p className="eyebrow">BUSINESS SOURCE</p>
             <h2>{profile?.website ? "Website + social" : "Instagram-first ready"}</h2>
             <p className="panel-copy">
@@ -1915,7 +1969,7 @@ export default function DashboardPage() {
           </article>
         </section>
 
-        <section className="content-draft-panel" id="content">
+        <section className={`content-draft-panel ${activeSection === "content" ? "" : "dashboard-section-hidden"}`} id="content">
           <div className="content-draft-heading">
             <div>
               <p className="eyebrow">CREATOR + CRITIC</p>
@@ -2063,7 +2117,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="calendar-panel" id="calendar">
+        <section className={`calendar-panel ${activeSection === "calendar" ? "" : "dashboard-section-hidden"}`} id="calendar">
           <div className="calendar-heading">
             <div>
               <p className="eyebrow">CONTENT CALENDAR</p>
@@ -2195,7 +2249,7 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section className="visual-panel" id="visuals">
+        <section className={`visual-panel ${activeSection === "visuals" ? "" : "dashboard-section-hidden"}`} id="visuals">
           <div className="visual-heading">
             <div>
               <p className="eyebrow">VISUAL CREATOR + VISUAL CRITIC</p>
@@ -2362,7 +2416,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="approval-panel" id="approval">
+        <section className={`approval-panel ${activeSection === "approval" ? "" : "dashboard-section-hidden"}`} id="approval">
           <div className="approval-heading">
             <div>
               <p className="eyebrow">HUMAN APPROVAL GATE</p>
@@ -2540,7 +2594,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="publisher-panel" id="publisher">
+        <section className={`publisher-panel ${activeSection === "publisher" ? "" : "dashboard-section-hidden"}`} id="publisher">
           <div className="publisher-heading">
             <div>
               <p className="eyebrow">INSTAGRAM PUBLISHER</p>
@@ -2670,7 +2724,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="conversation-panel" id="inbox">
+        <section className={`conversation-panel ${activeSection === "inbox" ? "" : "dashboard-section-hidden"}`} id="inbox">
           <div className="conversation-heading">
             <div>
               <p className="eyebrow">COMMENTS + DMS</p>

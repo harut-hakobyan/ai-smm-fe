@@ -72,6 +72,11 @@ export type SourceAssetAnalysis = {
   visual_energy?: string | null;
   authenticity?: string | null;
   text_overlay?: string | null;
+  seasonality?: "year_round" | "seasonal" | "mixed" | "unclear" | null;
+  seasonal_fit?: Array<"spring" | "summer" | "autumn" | "winter" | "year_round">;
+  occasion_fit?: string[];
+  seasonal_signals?: string[];
+  profile_version?: number | null;
   opening_scene_type?: string | null;
   dominant_scene_type?: string | null;
   scene_variety?: string | null;
