@@ -387,6 +387,10 @@ export type VisualAsset = {
   height: number | null;
   bytes: number | null;
   model: string;
+  origin?: "source_media" | "generated";
+  source_media_asset_id?: number | null;
+  source_selection_confidence?: string | null;
+  source_selection_rationale?: string | null;
   generated_at: string | null;
   approved_at: string | null;
   file_url: string;
