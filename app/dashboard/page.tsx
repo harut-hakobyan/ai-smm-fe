@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -49,6 +49,11 @@ export default function DashboardPage() {
   const [connections, setConnections] = useState<SocialConnection[]>([]);
   const [instagramMedia, setInstagramMedia] = useState<SocialMediaItem[]>([]);
   const [instagramPerformance, setInstagramPerformance] = useState<InstagramPerformance | null>(null);
+  const [sourceAssets, setSourceAssets] = useState<SourceAsset[]>([]);
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const [mediaMessage, setMediaMessage] = useState("");
+  const [mediaBusyId, setMediaBusyId] = useState<number | null>(null);
+  const [mediaFilter, setMediaFilter] = useState<"all" | "image" | "video" | "ready" | "pending">("all");
   const [autopilotStatus, setAutopilotStatus] = useState<AutopilotStatus | null>(null);
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
@@ -106,6 +111,7 @@ export default function DashboardPage() {
       api.get<{ data: Tenant }>(`/api/v1/tenants/${selectedSlug}`),
       api.get<{ data: BusinessKnowledgeState }>(`/api/v1/tenants/${selectedSlug}/business-knowledge`),
       api.get<{ data: SocialConnection[] }>(`/api/v1/tenants/${selectedSlug}/social-connections`),
+      api.get<{ data: SourceAsset[] }>(`/api/v1/tenants/${selectedSlug}/source-assets`),
       api.get<{ data: DirectorState }>(`/api/v1/tenants/${selectedSlug}/director`),
       api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
       api.get<{ data: ContentCalendarState }>(`/api/v1/tenants/${selectedSlug}/content-calendar`),
@@ -114,10 +120,11 @@ export default function DashboardPage() {
       api.get<{ data: PublisherState }>(`/api/v1/tenants/${selectedSlug}/publisher`),
       api.get<{ data: ConversationIntelligenceState }>(`/api/v1/tenants/${selectedSlug}/conversation-intelligence`),
     ])
-      .then(([tenantResponse, knowledgeResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
+      .then(([tenantResponse, knowledgeResponse, connectionsResponse, sourceAssetsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
         setDetails(tenantResponse.data.data);
         setKnowledgeState(knowledgeResponse.data.data);
         setConnections(connectionsResponse.data.data);
+        setSourceAssets(sourceAssetsResponse.data.data);
         setDirector(directorResponse.data.data);
         setDraftState(draftResponse.data.data);
         setCalendarState(calendarResponse.data.data);
@@ -176,6 +183,38 @@ export default function DashboardPage() {
     return map;
   }, [visualState]);
 
+  const visibleSourceAssets = useMemo(() => {
+    if (mediaFilter === "all") return sourceAssets;
+    if (mediaFilter === "image" || mediaFilter === "video") {
+      return sourceAssets.filter((asset) => asset.asset_type === mediaFilter);
+    }
+    if (mediaFilter === "ready") {
+      return sourceAssets.filter((asset) => asset.analysis_status === "ready" && asset.ai_enabled);
+    }
+
+    return sourceAssets.filter((asset) => asset.analysis_status === "pending" && asset.ai_enabled);
+  }, [mediaFilter, sourceAssets]);
+
+  const sourceMediaStats = useMemo(() => ({
+    total: sourceAssets.length,
+    images: sourceAssets.filter((asset) => asset.asset_type === "image").length,
+    videos: sourceAssets.filter((asset) => asset.asset_type === "video").length,
+    ready: sourceAssets.filter((asset) => asset.analysis_status === "ready" && asset.ai_enabled).length,
+    pending: sourceAssets.filter((asset) => asset.analysis_status === "pending" && asset.ai_enabled).length,
+  }), [sourceAssets]);
+
+  useEffect(() => {
+    if (!selectedSlug || !sourceAssets.some((asset) => asset.analysis_status === "pending" && asset.ai_enabled)) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadSourceAssets().catch((caught) => setError(errorMessage(caught)));
+    }, 8000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, sourceAssets]);
+
   useEffect(() => {
     if (!selectedSlug || !instagram) {
       setInstagramMedia([]);
@@ -197,6 +236,112 @@ export default function DashboardPage() {
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [instagram?.id, selectedSlug]);
+
+  async function loadSourceAssets(): Promise<SourceAsset[]> {
+    if (!selectedSlug) return [];
+
+    const { data } = await api.get<{ data: SourceAsset[] }>(
+      `/api/v1/tenants/${selectedSlug}/source-assets`,
+    );
+
+    setSourceAssets(data.data);
+    return data.data;
+  }
+
+  async function uploadSourceFiles(files: File[]) {
+    if (!selectedSlug || files.length === 0) return;
+
+    const accepted = files
+      .filter((file) => [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/mp4",
+        "video/quicktime",
+      ].includes(file.type))
+      .slice(0, 20);
+
+    if (accepted.length === 0) {
+      setError("Choose JPG, PNG, WEBP, MP4, or MOV files.");
+      return;
+    }
+
+    setMediaUploading(true);
+    setMediaMessage("");
+    setError("");
+
+    try {
+      for (let index = 0; index < accepted.length; index += 1) {
+        const file = accepted[index];
+        setMediaMessage(`Uploading ${index + 1}/${accepted.length}: ${file.name}`);
+
+        const form = new FormData();
+        form.append("file", file);
+        form.append("title", file.name.replace(/\.[^.]+$/, "").replaceAll("_", " "));
+
+        await api.post(
+          `/api/v1/tenants/${selectedSlug}/source-assets`,
+          form,
+        );
+      }
+
+      const assets = await loadSourceAssets();
+      setMediaMessage(
+        `${accepted.length} file(s) uploaded. AI analysis is running in the background · ${assets.length} total assets.`,
+      );
+      await loadAutopilot().catch(() => undefined);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setMediaUploading(false);
+    }
+  }
+
+  async function setSourceAssetAi(assetId: number, enabled: boolean) {
+    if (!selectedSlug) return;
+
+    setMediaBusyId(assetId);
+    setError("");
+
+    try {
+      const { data } = await api.patch<{ data: SourceAsset }>(
+        `/api/v1/tenants/${selectedSlug}/source-assets/${assetId}`,
+        { ai_enabled: enabled },
+      );
+
+      setSourceAssets((current) =>
+        current.map((asset) => asset.id === assetId ? data.data : asset),
+      );
+      await loadAutopilot().catch(() => undefined);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setMediaBusyId(null);
+    }
+  }
+
+  async function archiveSourceAsset(assetId: number) {
+    if (!selectedSlug) return;
+
+    setMediaBusyId(assetId);
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/source-assets/${assetId}`,
+      );
+      setSourceAssets((current) => current.filter((asset) => asset.id !== assetId));
+      await loadAutopilot().catch(() => undefined);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setMediaBusyId(null);
+    }
+  }
+
+  function sourceAssetUrl(asset: SourceAsset): string {
+    return `${API_BASE_URL.replace(/\/$/, "")}${asset.file_url}`;
+  }
 
   async function loadAutopilot(): Promise<AutopilotStatus> {
     if (!selectedSlug) {
