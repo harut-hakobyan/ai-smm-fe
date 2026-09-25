@@ -425,15 +425,22 @@ export default function DashboardPage() {
 
   async function setAgentEnabled(stage: string, enabled: boolean) {
     const current = details?.settings?.agent_overrides ?? {};
-    await updateTenantSettings(
-      {
-        agent_overrides: {
-          ...current,
-          [stage]: enabled,
-        },
+    const payload: Record<string, unknown> = {
+      agent_overrides: {
+        ...current,
+        [stage]: enabled,
       },
-      stage,
-    );
+    };
+
+    if (stage === "conversation_intelligence") {
+      payload.conversation_intelligence_enabled = enabled;
+    }
+
+    if (stage === "reply_drafts") {
+      payload.reply_drafts_enabled = enabled;
+    }
+
+    await updateTenantSettings(payload, stage);
   }
 
   async function setAllAgents(enabled: boolean) {
@@ -442,7 +449,11 @@ export default function DashboardPage() {
     );
 
     await updateTenantSettings(
-      { agent_overrides: overrides },
+      {
+        agent_overrides: overrides,
+        conversation_intelligence_enabled: enabled,
+        reply_drafts_enabled: enabled,
+      },
       "all-agents",
     );
   }
