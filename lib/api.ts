@@ -29,7 +29,26 @@ export function errorMessage(error: unknown): string {
 
     const message = error.response?.data?.message;
     if (typeof message === "string" && message.trim()) return message;
+
+    const status = error.response?.status;
+    const raw = error.response?.data;
+    if (typeof raw === "string" && raw.trim()) {
+      const compact = raw.replace(/\s+/g, " ").trim().slice(0, 240);
+      return status ? `HTTP ${status}: ${compact}` : compact;
+    }
+
+    if (status) {
+      return `Request failed with HTTP ${status}.`;
+    }
+
+    if (error.code === "ERR_NETWORK") {
+      return "Network error: the API could not be reached.";
+    }
+
+    if (typeof error.message === "string" && error.message.trim()) {
+      return error.message;
+    }
   }
 
-  return "Something went wrong. Please try again.";
+  return "Unexpected application error.";
 }
