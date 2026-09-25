@@ -2277,6 +2277,9 @@ export default function DashboardPage() {
                     <span className={`visual-status visual-status-${asset.status}`}>
                       {asset.status.replaceAll("_", " ")}
                     </span>
+                    {asset.origin === "source_media" ? (
+                      <span className="visual-origin-badge">REAL MEDIA</span>
+                    ) : null}
                   </div>
 
                   <div className="visual-card-body">
@@ -2288,6 +2291,21 @@ export default function DashboardPage() {
                       {asset.width && asset.height ? `${asset.width}×${asset.height}` : "Image"} ·{" "}
                       {asset.draft?.language?.toUpperCase() || "—"} · {asset.draft?.content_type || "image"}
                     </p>
+
+                    {asset.origin === "source_media" ? (
+                      <div className="visual-source-note">
+                        <strong>Selected from Media Library</strong>
+                        <span>
+                          Source #{asset.source_media_asset_id ?? "—"}
+                          {asset.source_selection_confidence
+                            ? ` · ${asset.source_selection_confidence} confidence`
+                            : ""}
+                        </span>
+                        {asset.source_selection_rationale ? (
+                          <p>{asset.source_selection_rationale}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
 
                     {asset.review ? (
                       <div className="visual-review">
