@@ -38,6 +38,11 @@ export default function HomePage() {
             <p>Autopilot and publishing start disabled until each workspace is ready.</p>
           </article>
         </div>
+
+        <div className="public-footer">
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/data-deletion">Data Deletion</Link>
+        </div>
       </section>
     </main>
   );
