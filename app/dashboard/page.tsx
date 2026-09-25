@@ -1045,6 +1045,7 @@ export default function DashboardPage() {
         <nav>
           <a className="active" href="#overview">Overview</a>
           <a href="#autopilot">Autopilot</a>
+          <a href="#media-library">Media Library</a>
           <a href="#knowledge">Knowledge</a>
           <a href="#agents">AI agents</a>
           <a href="#content">Content</a>
@@ -1329,6 +1330,224 @@ export default function DashboardPage() {
             ) : null}
           </section>
         ) : null}
+
+        <section className="media-library-panel" id="media-library">
+          <div className="media-library-heading">
+            <div>
+              <p className="eyebrow">REAL BUSINESS MEDIA</p>
+              <h2>Media Library</h2>
+              <p className="panel-copy">
+                Upload client-owned photos and videos. AI analyzes every enabled asset, gives the Director
+                a media inventory, and can reuse the strongest matching real media in future planned posts and Reels.
+              </p>
+            </div>
+            <div className="media-library-heading-actions">
+              <span className="media-ready-count">{sourceMediaStats.ready} AI ready</span>
+              <label className="button primary media-upload-button" htmlFor="media-library-upload">
+                {mediaUploading ? "Uploading…" : "Upload media"}
+              </label>
+              <input
+                id="media-library-upload"
+                className="media-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
+                multiple
+                disabled={mediaUploading}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  void uploadSourceFiles(files);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            className="media-upload-dropzone"
+            onDragOver={(event) => {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "copy";
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              void uploadSourceFiles(Array.from(event.dataTransfer.files));
+            }}
+          >
+            <strong>Drop photos or videos here</strong>
+            <span>JPG · PNG · WEBP · MP4 · MOV · up to 150 MB per file</span>
+            <small>
+              New uploads stay private inside this tenant. Uploading media does not publish anything to Instagram.
+            </small>
+          </div>
+
+          {mediaMessage ? <p className="sync-success">{mediaMessage}</p> : null}
+
+          <div className="media-library-stats">
+            <div>
+              <span>Total assets</span>
+              <strong>{sourceMediaStats.total}</strong>
+            </div>
+            <div>
+              <span>Photos</span>
+              <strong>{sourceMediaStats.images}</strong>
+            </div>
+            <div>
+              <span>Videos</span>
+              <strong>{sourceMediaStats.videos}</strong>
+            </div>
+            <div>
+              <span>AI ready</span>
+              <strong>{sourceMediaStats.ready}</strong>
+            </div>
+            <div>
+              <span>Analyzing</span>
+              <strong>{sourceMediaStats.pending}</strong>
+            </div>
+          </div>
+
+          <div className="media-filter-row">
+            {([
+              ["all", "All"],
+              ["image", "Photos"],
+              ["video", "Videos"],
+              ["ready", "AI ready"],
+              ["pending", "Analyzing"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                className={mediaFilter === value ? "active" : ""}
+                onClick={() => setMediaFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="media-library-grid">
+            {visibleSourceAssets.map((asset) => (
+              <article className="media-asset-card" key={asset.id}>
+                <div className="media-preview">
+                  {asset.asset_type === "video" ? (
+                    <video
+                      src={sourceAssetUrl(asset)}
+                      controls
+                      preload="metadata"
+                      playsInline
+                    />
+                  ) : (
+                    <img
+                      src={sourceAssetUrl(asset)}
+                      alt={asset.alt_text || asset.title || asset.original_name || "Uploaded business media"}
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="media-preview-badges">
+                    <span>{asset.asset_type === "video" ? "VIDEO" : "PHOTO"}</span>
+                    <span className={`analysis-${asset.analysis_status}`}>
+                      {asset.analysis_status === "ready"
+                        ? "AI READY"
+                        : asset.analysis_status === "disabled"
+                          ? "AI OFF"
+                          : "ANALYZING"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="media-asset-body">
+                  <div className="media-asset-title">
+                    <div>
+                      <strong>{asset.title || asset.original_name || `Media #${asset.id}`}</strong>
+                      <small>
+                        {asset.orientation || "unknown"}
+                        {asset.duration_ms
+                          ? ` · ${Math.round(asset.duration_ms / 1000)} sec`
+                          : asset.width && asset.height
+                            ? ` · ${asset.width}×${asset.height}`
+                            : ""}
+                      </small>
+                    </div>
+                    <span className="media-use-count">Used {asset.usage_count}×</span>
+                  </div>
+
+                  {asset.analysis ? (
+                    <div className="media-analysis">
+                      <p>{asset.analysis.summary || "AI analysis completed."}</p>
+                      <div className="media-analysis-tags">
+                        {(asset.analysis.tags ?? []).slice(0, 6).map((tag) => (
+                          <span key={tag}>{tag}</span>
+                        ))}
+                      </div>
+                      {(asset.analysis.content_opportunities ?? []).length ? (
+                        <div className="media-opportunities">
+                          <strong>Content opportunities</strong>
+                          <span>
+                            {(asset.analysis.content_opportunities ?? []).slice(0, 3).join(" · ")}
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="media-analysis-meta">
+                        {asset.analysis.subject_category ? (
+                          <span>{asset.analysis.subject_category.replaceAll("_", " ")}</span>
+                        ) : null}
+                        {asset.analysis.dominant_scene_type ? (
+                          <span>{asset.analysis.dominant_scene_type.replaceAll("_", " ")}</span>
+                        ) : null}
+                        {asset.analysis.visual_energy ? (
+                          <span>{asset.analysis.visual_energy} energy</span>
+                        ) : null}
+                        {asset.analysis.confidence ? (
+                          <span>{asset.analysis.confidence} confidence</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="media-analysis-pending">
+                      {asset.ai_enabled
+                        ? "AI is scanning this asset. It becomes available to planning when analysis finishes."
+                        : "This asset is private but excluded from AI planning."}
+                    </div>
+                  )}
+
+                  <div className="media-asset-actions">
+                    <button
+                      className={asset.ai_enabled ? "media-ai-toggle enabled" : "media-ai-toggle"}
+                      disabled={mediaBusyId === asset.id}
+                      onClick={() => setSourceAssetAi(asset.id, !asset.ai_enabled)}
+                    >
+                      {asset.ai_enabled ? "✓ Available to AI" : "Enable for AI"}
+                    </button>
+                    <button
+                      className="media-archive-button"
+                      disabled={mediaBusyId === asset.id}
+                      onClick={() => archiveSourceAsset(asset.id)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  {asset.last_used_at ? (
+                    <small className="media-last-used">
+                      Last selected {new Date(asset.last_used_at).toLocaleDateString()}
+                    </small>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+
+            {!visibleSourceAssets.length ? (
+              <div className="empty-media-state">
+                <strong>
+                  {sourceAssets.length ? "No assets match this filter" : "No client media uploaded yet"}
+                </strong>
+                <p>
+                  {sourceAssets.length
+                    ? "Choose another filter or upload more media."
+                    : "Upload real photos and videos so the AI team can understand what content the business already owns and reuse it when it fits a planned post."}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
 
         <section className="knowledge-panel" id="knowledge">
           <div className="knowledge-heading">
