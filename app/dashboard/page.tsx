@@ -25,6 +25,7 @@ const AGENT_STAGES = [
   ["Trend Intelligence", "trend_intelligence"],
   ["Reel Intelligence", "reel_intelligence"],
   ["Conversation Intelligence", "conversation_intelligence"],
+  ["Reply Draft Agent", "reply_drafts"],
   ["Creator", "creator"],
   ["Critic", "critic"],
   ["Calendar Planner", "calendar"],
@@ -85,6 +86,7 @@ export default function DashboardPage() {
   const [autopilotStatus, setAutopilotStatus] = useState<AutopilotStatus | null>(null);
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
+  const [agentSettingsBusy, setAgentSettingsBusy] = useState<string | null>(null);
   const [director, setDirector] = useState<DirectorState | null>(null);
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
@@ -377,6 +379,84 @@ export default function DashboardPage() {
 
   function sourceAssetUrl(asset: SourceAsset): string {
     return `${API_BASE_URL.replace(/\/$/, "")}${asset.file_url}`;
+  }
+
+  async function updateTenantSettings(
+    payload: Record<string, unknown>,
+    busyKey: string,
+  ) {
+    if (!selectedSlug) return;
+
+    setAgentSettingsBusy(busyKey);
+    setError("");
+
+    try {
+      const { data } = await api.put<{
+        data: NonNullable<Tenant["settings"]>;
+      }>(`/api/v1/tenants/${selectedSlug}/settings`, payload);
+
+      setDetails((current) =>
+        current ? { ...current, settings: data.data } : current,
+      );
+
+      await Promise.all([
+        loadAutopilot().catch(() => undefined),
+        loadDirector().catch(() => undefined),
+        loadConversation().catch(() => undefined),
+        loadPublisher().catch(() => undefined),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setAgentSettingsBusy(null);
+    }
+  }
+
+  async function setAutopilotEnabled(enabled: boolean) {
+    await updateTenantSettings(
+      { autopilot_enabled: enabled },
+      "autopilot",
+    );
+    setAutopilotMessage(
+      enabled
+        ? "Autopilot enabled for this tenant. Live publishing still follows the separate publishing safety switches."
+        : "Autopilot disabled. Manual tools and enabled agents remain available.",
+    );
+  }
+
+  async function setAgentEnabled(stage: string, enabled: boolean) {
+    const current = details?.settings?.agent_overrides ?? {};
+    const payload: Record<string, unknown> = {
+      agent_overrides: {
+        ...current,
+        [stage]: enabled,
+      },
+    };
+
+    if (stage === "conversation_intelligence") {
+      payload.conversation_intelligence_enabled = enabled;
+    }
+
+    if (stage === "reply_drafts") {
+      payload.reply_drafts_enabled = enabled;
+    }
+
+    await updateTenantSettings(payload, stage);
+  }
+
+  async function setAllAgents(enabled: boolean) {
+    const overrides = Object.fromEntries(
+      AGENT_STAGES.map(([, stage]) => [stage, enabled]),
+    );
+
+    await updateTenantSettings(
+      {
+        agent_overrides: overrides,
+        conversation_intelligence_enabled: enabled,
+        reply_drafts_enabled: enabled,
+      },
+      "all-agents",
+    );
   }
 
   async function loadAutopilot(): Promise<AutopilotStatus> {
@@ -713,6 +793,21 @@ export default function DashboardPage() {
         };
       }>(`/api/v1/tenants/${selectedSlug}/settings`, {
         [key]: enabled,
+        ...(key === "conversation_intelligence_enabled"
+          ? {
+              agent_overrides: {
+                ...(details?.settings?.agent_overrides ?? {}),
+                conversation_intelligence: enabled,
+              },
+            }
+          : key === "reply_drafts_enabled"
+            ? {
+                agent_overrides: {
+                  ...(details?.settings?.agent_overrides ?? {}),
+                  reply_drafts: enabled,
+                },
+              }
+            : {}),
       });
 
       setDetails((current) =>
@@ -1174,6 +1269,23 @@ export default function DashboardPage() {
                 completed stages stay intact and the same run resumes from its failed checkpoint.
               </p>
             </div>
+            <div className="autopilot-master-control">
+              <div>
+                <strong>Autopilot</strong>
+                <small>
+                  Turn the autonomous planning pipeline on or off. Publishing is controlled separately.
+                </small>
+              </div>
+              <button
+                className={autopilotStatus?.capabilities.autopilot_enabled ? "agent-switch is-on" : "agent-switch"}
+                onClick={() => void setAutopilotEnabled(!autopilotStatus?.capabilities.autopilot_enabled)}
+                disabled={agentSettingsBusy !== null}
+                aria-pressed={autopilotStatus?.capabilities.autopilot_enabled === true}
+              >
+                <span />
+                {autopilotStatus?.capabilities.autopilot_enabled ? "ON" : "OFF"}
+              </button>
+            </div>
             <div className="autopilot-actions">
               <span className={`run-badge run-${autopilotStatus?.latest_run?.status || "idle"}`}>
                 {autopilotStatus?.latest_run?.status || "idle"}
@@ -1531,6 +1643,42 @@ export default function DashboardPage() {
                           ) : null}
                         </div>
                       ) : null}
+                      {(asset.analysis.business_entities ?? []).length ||
+                      (asset.analysis.business_attributes ?? []).length ? (
+                        <div className="media-domain-intelligence">
+                          <div className="media-domain-heading">
+                            <strong>Business recognition</strong>
+                            <span>Tenant-aware</span>
+                          </div>
+                          {asset.analysis.domain_summary ? (
+                            <p>{asset.analysis.domain_summary}</p>
+                          ) : null}
+                          {(asset.analysis.business_entities ?? []).length ? (
+                            <div className="media-domain-entities">
+                              {(asset.analysis.business_entities ?? []).slice(0, 10).map((entity, index) => (
+                                <span
+                                  key={`${entity.category}-${entity.name}-${index}`}
+                                  title={entity.evidence}
+                                >
+                                  <small>{entity.category.replaceAll("_", " ")}</small>
+                                  {entity.name}
+                                  <em>{entity.confidence}</em>
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                          {(asset.analysis.business_attributes ?? []).length ? (
+                            <div className="media-domain-attributes">
+                              {(asset.analysis.business_attributes ?? []).slice(0, 8).map((attribute, index) => (
+                                <span key={`${attribute.key}-${index}`} title={attribute.evidence}>
+                                  <small>{attribute.key.replaceAll("_", " ")}</small>
+                                  {attribute.value}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {(asset.analysis.content_opportunities ?? []).length ? (
                         <div className="media-opportunities">
                           <strong>Content opportunities</strong>
@@ -1776,16 +1924,59 @@ export default function DashboardPage() {
               <span className="crown">♛</span>
             </div>
 
-            <div className="agent-list">
+            <div className="agent-control-toolbar">
+              <div>
+                <strong>Tenant agent switches</strong>
+                <small>
+                  These controls apply only to {selected?.name ?? "this workspace"}.
+                </small>
+              </div>
+              <div>
+                <button
+                  className="button ghost"
+                  onClick={() => void setAllAgents(true)}
+                  disabled={agentSettingsBusy !== null}
+                >
+                  Enable all
+                </button>
+                <button
+                  className="button ghost"
+                  onClick={() => void setAllAgents(false)}
+                  disabled={agentSettingsBusy !== null}
+                >
+                  Disable all
+                </button>
+              </div>
+            </div>
+
+            <div className="agent-list agent-control-list">
               {AGENT_STAGES.map(([agent, stage]) => {
-                const enabled = autopilotStatus?.capabilities.stages?.[stage] === true;
+                const effectiveEnabled = autopilotStatus?.capabilities.stages?.[stage] === true;
+                const override = details?.settings?.agent_overrides?.[stage];
+                const switchedOn = override !== false;
+                const busy = agentSettingsBusy === stage || agentSettingsBusy === "all-agents";
 
                 return (
-                  <div className="agent-row" key={stage}>
-                    <span>{agent}</span>
-                    <em className={enabled ? "agent-ready" : ""}>
-                      {enabled ? "Enabled" : "Disabled / unavailable"}
-                    </em>
+                  <div className="agent-row agent-control-row" key={stage}>
+                    <div>
+                      <span>{agent}</span>
+                      <em className={effectiveEnabled ? "agent-ready" : ""}>
+                        {effectiveEnabled
+                          ? "Active"
+                          : switchedOn
+                            ? "On · unavailable by configuration/safety"
+                            : "Switched off"}
+                      </em>
+                    </div>
+                    <button
+                      className={switchedOn ? "agent-switch is-on" : "agent-switch"}
+                      onClick={() => void setAgentEnabled(stage, !switchedOn)}
+                      disabled={busy || (agentSettingsBusy !== null && !busy)}
+                      aria-pressed={switchedOn}
+                    >
+                      <span />
+                      {busy ? "…" : switchedOn ? "ON" : "OFF"}
+                    </button>
                   </div>
                 );
               })}
