@@ -378,3 +378,79 @@ export type VisualAssetState = {
     versions: VisualAsset[];
   }>;
 };
+
+
+export type ApprovalHistoryEvent = {
+  id: number;
+  action: "approved" | "changes_requested" | "rejected";
+  from_status: string | null;
+  to_status: string;
+  comment: string | null;
+  user: { id: number; name: string } | null;
+  locked_draft_id: number | null;
+  locked_visual_asset_id: number | null;
+  created_at: string | null;
+};
+
+export type ApprovalQueueVisual = {
+  id: number;
+  version: number;
+  status: string;
+  purpose: string;
+  width: number | null;
+  height: number | null;
+  review_score: number | null;
+  file_url: string;
+};
+
+export type ApprovalQueueItem = {
+  id: number;
+  calendar_plan_id: number;
+  sequence: number;
+  planned_for: string | null;
+  planned_for_local: string | null;
+  approval_status: "pending" | "approved" | "changes_requested" | "rejected";
+  ready_to_publish: boolean;
+  approved_at: string | null;
+  ready_to_publish_at: string | null;
+  approved_by: { id: number; name: string } | null;
+  draft: {
+    id: number;
+    version: number;
+    status: string;
+    language: string;
+    content_type: string;
+    headline: string;
+    hook: string | null;
+    caption: string;
+    cta: string | null;
+    hashtags: string[];
+    visual_brief: string | null;
+    review_score: number | null;
+  } | null;
+  recommended_visual: ApprovalQueueVisual | null;
+  approved_visuals: ApprovalQueueVisual[];
+  locked_draft: {
+    id: number;
+    version: number;
+    headline: string;
+    review_score: number | null;
+  } | null;
+  locked_visual: ApprovalQueueVisual | null;
+  history: ApprovalHistoryEvent[];
+};
+
+export type ApprovalQueueState = {
+  shadow_mode: boolean;
+  publishing_allowed: boolean;
+  active_plan_id: number | null;
+  timezone: string;
+  stats: {
+    total: number;
+    pending: number;
+    ready_to_publish: number;
+    changes_requested: number;
+    rejected: number;
+  };
+  items: ApprovalQueueItem[];
+};

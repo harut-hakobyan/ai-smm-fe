@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -18,6 +18,9 @@ export default function DashboardPage() {
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
   const [visualState, setVisualState] = useState<VisualAssetState | null>(null);
+  const [approvalState, setApprovalState] = useState<ApprovalQueueState | null>(null);
+  const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
+  const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
   const [planningCalendar, setPlanningCalendar] = useState(false);
@@ -54,14 +57,16 @@ export default function DashboardPage() {
       api.get<{ data: ContentDraftState }>(`/api/v1/tenants/${selectedSlug}/content-drafts`),
       api.get<{ data: ContentCalendarState }>(`/api/v1/tenants/${selectedSlug}/content-calendar`),
       api.get<{ data: VisualAssetState }>(`/api/v1/tenants/${selectedSlug}/visual-assets`),
+      api.get<{ data: ApprovalQueueState }>(`/api/v1/tenants/${selectedSlug}/approval-queue`),
     ])
-      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse]) => {
+      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse]) => {
         setDetails(tenantResponse.data.data);
         setConnections(connectionsResponse.data.data);
         setDirector(directorResponse.data.data);
         setDraftState(draftResponse.data.data);
         setCalendarState(calendarResponse.data.data);
         setVisualState(visualResponse.data.data);
+        setApprovalState(approvalResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -235,10 +240,71 @@ export default function DashboardPage() {
       }));
 
       await loadCalendar();
+      await loadApprovalQueue();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setPlanningCalendar(false);
+    }
+  }
+
+  async function loadApprovalQueue(): Promise<ApprovalQueueState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ApprovalQueueState }>(
+      `/api/v1/tenants/${selectedSlug}/approval-queue`,
+    );
+    setApprovalState(data.data);
+
+    return data.data;
+  }
+
+  async function approvalAction(
+    itemId: number,
+    action: "approve" | "request-changes" | "reject",
+  ) {
+    if (!selectedSlug) return;
+
+    const item = approvalState?.items.find((candidate) => candidate.id === itemId);
+    if (!item) return;
+
+    setApprovalBusyItem(itemId);
+    setError("");
+
+    try {
+      if (action === "approve") {
+        if (!item.draft || !item.recommended_visual) {
+          setError("This calendar item needs an approved text draft and approved visual before human approval.");
+          return;
+        }
+
+        await api.post(
+          `/api/v1/tenants/${selectedSlug}/approval-queue/${itemId}/approve`,
+          {
+            draft_id: item.draft.id,
+            visual_asset_id: item.recommended_visual.id,
+            comment: approvalComments[itemId]?.trim() || null,
+          },
+        );
+      } else {
+        const comment = approvalComments[itemId]?.trim() || "";
+        if (comment.length < 3) {
+          setError("Add a short approval comment before requesting changes or rejecting.");
+          return;
+        }
+
+        await api.post(
+          `/api/v1/tenants/${selectedSlug}/approval-queue/${itemId}/${action}`,
+          { comment },
+        );
+      }
+
+      setApprovalComments((current) => ({ ...current, [itemId]: "" }));
+      await loadApprovalQueue();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setApprovalBusyItem(null);
     }
   }
 
@@ -273,6 +339,8 @@ export default function DashboardPage() {
         if (latest?.id === runId && ["completed", "failed"].includes(latest.status)) {
           if (latest.status === "failed") {
             setError(latest.error || "Visual Creator/Critic pipeline failed without an error message.");
+          } else {
+            await loadApprovalQueue();
           }
           break;
         }
@@ -410,6 +478,7 @@ export default function DashboardPage() {
           <a href="#content">Content</a>
           <a href="#calendar">Calendar</a>
           <a href="#visuals">Visuals</a>
+          <a href="#approval">Approval</a>
           <a href="#analytics">Analytics</a>
           <a href="#connections">Connections</a>
         </nav>
@@ -544,6 +613,7 @@ export default function DashboardPage() {
                 { name: "Calendar Planner", status: "installed", mode: "evidence_schedule" },
                 { name: "Visual Creator", status: "installed", mode: "asset_draft" },
                 { name: "Visual Critic", status: "installed", mode: "visual_quality_gate" },
+                { name: "Approval Gate", status: "installed", mode: "human_approval" },
                 { name: "Publisher", status: "disabled", mode: "safety_lock" },
               ]).map((agent) => (
                 <div className="agent-row" key={agent.name}>
@@ -1149,6 +1219,180 @@ export default function DashboardPage() {
                   Plan the calendar, then Generate Visuals. Photo drafts receive a feed image; carousel and Reel
                   drafts receive a primary cover/key visual in this milestone. Full multi-slide and video assembly
                   stays separate from publishing.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="approval-panel" id="approval">
+          <div className="approval-heading">
+            <div>
+              <p className="eyebrow">HUMAN APPROVAL GATE</p>
+              <h2>Ready-to-publish queue</h2>
+              <p className="panel-copy">
+                Approving locks the exact text draft version and exact Visual-Critic-approved asset version.
+                Later AI revisions cannot silently replace what you approved.
+              </p>
+            </div>
+            <span className="publisher-lock-badge">Publisher locked · no Instagram publishing</span>
+          </div>
+
+          <div className="approval-stats">
+            <div><span>Total</span><strong>{approvalState?.stats.total ?? 0}</strong></div>
+            <div><span>Pending</span><strong>{approvalState?.stats.pending ?? 0}</strong></div>
+            <div><span>Ready to publish</span><strong>{approvalState?.stats.ready_to_publish ?? 0}</strong></div>
+            <div><span>Changes requested</span><strong>{approvalState?.stats.changes_requested ?? 0}</strong></div>
+            <div><span>Rejected</span><strong>{approvalState?.stats.rejected ?? 0}</strong></div>
+          </div>
+
+          <div className="approval-list">
+            {(approvalState?.items ?? []).map((item) => (
+              <article className="approval-card" key={item.id}>
+                <div className="approval-card-header">
+                  <div>
+                    <span>Slot {item.sequence} · {item.planned_for_local || "time unavailable"}</span>
+                    <h3>{item.draft?.headline || "Calendar item"}</h3>
+                  </div>
+                  <span className={`approval-status approval-status-${item.approval_status}`}>
+                    {item.ready_to_publish
+                      ? "ready to publish"
+                      : item.approval_status.replaceAll("_", " ")}
+                  </span>
+                </div>
+
+                <div className="approval-content-grid">
+                  <div className="approval-copy">
+                    <div className="approval-meta">
+                      {item.draft ? (
+                        <>
+                          <span>Text v{item.draft.version}</span>
+                          <span>{item.draft.language.toUpperCase()}</span>
+                          <span>{item.draft.content_type}</span>
+                          {item.draft.review_score != null ? <span>Critic {item.draft.review_score}/100</span> : null}
+                        </>
+                      ) : null}
+                    </div>
+
+                    {item.draft?.hook ? <p className="approval-hook">{item.draft.hook}</p> : null}
+                    {item.draft?.caption ? <p className="approval-caption">{item.draft.caption}</p> : null}
+                    {item.draft?.cta ? (
+                      <div className="approval-cta"><span>CTA</span><p>{item.draft.cta}</p></div>
+                    ) : null}
+                  </div>
+
+                  <div className="approval-visual">
+                    {item.recommended_visual ? (
+                      <>
+                        <img
+                          src={`${API_BASE_URL}${item.recommended_visual.file_url}`}
+                          alt={item.draft?.headline || "Approved visual candidate"}
+                        />
+                        <div className="approval-meta">
+                          <span>Visual v{item.recommended_visual.version}</span>
+                          {item.recommended_visual.review_score != null
+                            ? <span>Visual Critic {item.recommended_visual.review_score}/100</span>
+                            : null}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="approval-missing-visual">
+                        No Visual-Critic-approved asset yet.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {item.ready_to_publish ? (
+                  <div className="locked-approval">
+                    <strong>Exact versions locked</strong>
+                    <span>
+                      Text v{item.locked_draft?.version ?? "—"} · Visual v{item.locked_visual?.version ?? "—"}
+                    </span>
+                    <span>
+                      Approved by {item.approved_by?.name || "user"}
+                      {item.approved_at ? ` · ${new Date(item.approved_at).toLocaleString()}` : ""}
+                    </span>
+                  </div>
+                ) : null}
+
+                <textarea
+                  className="approval-comment"
+                  value={approvalComments[item.id] ?? ""}
+                  onChange={(event) =>
+                    setApprovalComments((current) => ({
+                      ...current,
+                      [item.id]: event.target.value,
+                    }))
+                  }
+                  maxLength={2000}
+                  placeholder={
+                    item.approval_status === "approved"
+                      ? "Optional note, or add a reason before requesting changes/rejecting…"
+                      : "Approval note; required for Request changes or Reject…"
+                  }
+                />
+
+                <div className="approval-actions">
+                  <button
+                    className="approval-approve"
+                    onClick={() => approvalAction(item.id, "approve")}
+                    disabled={
+                      approvalBusyItem === item.id ||
+                      !item.draft ||
+                      item.draft.status !== "approved" ||
+                      !item.recommended_visual ||
+                      item.recommended_visual.status !== "approved"
+                    }
+                  >
+                    {approvalBusyItem === item.id ? "Saving…" : "Approve exact versions"}
+                  </button>
+                  <button
+                    onClick={() => approvalAction(item.id, "request-changes")}
+                    disabled={approvalBusyItem === item.id}
+                  >
+                    Request changes
+                  </button>
+                  <button
+                    className="approval-reject"
+                    onClick={() => approvalAction(item.id, "reject")}
+                    disabled={approvalBusyItem === item.id}
+                  >
+                    Reject
+                  </button>
+                </div>
+
+                {item.history.length ? (
+                  <details className="approval-history">
+                    <summary>Approval history · {item.history.length} event{item.history.length === 1 ? "" : "s"}</summary>
+                    <div>
+                      {item.history.map((event) => (
+                        <div className="approval-history-row" key={event.id}>
+                          <div>
+                            <strong>{event.action.replaceAll("_", " ")}</strong>
+                            <span>{event.user?.name || "User"}</span>
+                            <span>{event.created_at ? new Date(event.created_at).toLocaleString() : ""}</span>
+                          </div>
+                          {event.comment ? <p>{event.comment}</p> : null}
+                          {event.locked_draft_id && event.locked_visual_asset_id ? (
+                            <small>
+                              Locked draft #{event.locked_draft_id} · visual #{event.locked_visual_asset_id}
+                            </small>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                ) : null}
+              </article>
+            ))}
+
+            {!approvalState?.items.length ? (
+              <div className="empty-approval-state">
+                <strong>Nothing to approve yet</strong>
+                <p>
+                  Complete the Director → Drafts → Calendar → Visuals flow first. Only approved text + approved
+                  visual combinations can pass this human gate.
                 </p>
               </div>
             ) : null}
