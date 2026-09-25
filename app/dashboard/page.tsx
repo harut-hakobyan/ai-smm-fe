@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -20,6 +20,8 @@ export default function DashboardPage() {
   const [visualState, setVisualState] = useState<VisualAssetState | null>(null);
   const [approvalState, setApprovalState] = useState<ApprovalQueueState | null>(null);
   const [publisherState, setPublisherState] = useState<PublisherState | null>(null);
+  const [conversationState, setConversationState] = useState<ConversationIntelligenceState | null>(null);
+  const [conversationBusy, setConversationBusy] = useState(false);
   const [publisherBusy, setPublisherBusy] = useState(false);
   const [publisherRetryId, setPublisherRetryId] = useState<number | null>(null);
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
@@ -62,8 +64,9 @@ export default function DashboardPage() {
       api.get<{ data: VisualAssetState }>(`/api/v1/tenants/${selectedSlug}/visual-assets`),
       api.get<{ data: ApprovalQueueState }>(`/api/v1/tenants/${selectedSlug}/approval-queue`),
       api.get<{ data: PublisherState }>(`/api/v1/tenants/${selectedSlug}/publisher`),
+      api.get<{ data: ConversationIntelligenceState }>(`/api/v1/tenants/${selectedSlug}/conversation-intelligence`),
     ])
-      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse]) => {
+      .then(([tenantResponse, connectionsResponse, directorResponse, draftResponse, calendarResponse, visualResponse, approvalResponse, publisherResponse, conversationResponse]) => {
         setDetails(tenantResponse.data.data);
         setConnections(connectionsResponse.data.data);
         setDirector(directorResponse.data.data);
@@ -72,6 +75,7 @@ export default function DashboardPage() {
         setVisualState(visualResponse.data.data);
         setApprovalState(approvalResponse.data.data);
         setPublisherState(publisherResponse.data.data);
+        setConversationState(conversationResponse.data.data);
       })
       .catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
@@ -254,6 +258,63 @@ export default function DashboardPage() {
     }
   }
 
+  async function loadConversation(): Promise<ConversationIntelligenceState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: ConversationIntelligenceState }>(
+      `/api/v1/tenants/${selectedSlug}/conversation-intelligence`,
+    );
+    setConversationState(data.data);
+
+    return data.data;
+  }
+
+  async function setConversationSetting(
+    key: "conversation_intelligence_enabled" | "reply_drafts_enabled",
+    enabled: boolean,
+  ) {
+    if (!selectedSlug) return;
+
+    setConversationBusy(true);
+    setError("");
+
+    try {
+      const { data } = await api.put<{
+        data: {
+          autopilot_enabled: boolean;
+          publishing_enabled: boolean;
+          conversation_intelligence_enabled: boolean;
+          reply_drafts_enabled: boolean;
+          approval_mode: string;
+          default_languages: string[] | null;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/settings`, {
+        [key]: enabled,
+      });
+
+      setDetails((current) =>
+        current ? { ...current, settings: data.data } : current,
+      );
+      await loadConversation();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setConversationBusy(false);
+    }
+  }
+
+  async function copyWebhookUrl() {
+    if (!conversationState?.webhook.callback_url) return;
+
+    try {
+      await navigator.clipboard.writeText(conversationState.webhook.callback_url);
+      setSyncMessage("Webhook callback copied.");
+      window.setTimeout(() => setSyncMessage(""), 2500);
+    } catch {
+      setError("Could not copy the webhook URL.");
+    }
+  }
+
   async function loadPublisher(): Promise<PublisherState | null> {
     if (!selectedSlug) return null;
 
@@ -422,6 +483,16 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
+    if (!selectedSlug || !conversationState?.enabled) return;
+
+    const timer = window.setInterval(() => {
+      loadConversation().catch((caught) => setError(errorMessage(caught)));
+    }, 15000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, conversationState?.enabled]);
+
+  useEffect(() => {
     if (!selectedSlug || !publisherState?.publishing_active) return;
 
     const timer = window.setInterval(() => {
@@ -555,6 +626,7 @@ export default function DashboardPage() {
           <a href="#visuals">Visuals</a>
           <a href="#approval">Approval</a>
           <a href="#publisher">Publisher</a>
+          <a href="#inbox">Inbox</a>
           <a href="#analytics">Analytics</a>
           <a href="#connections">Connections</a>
         </nav>
@@ -1603,6 +1675,185 @@ export default function DashboardPage() {
                 <p>
                   Once an approved photo reaches its scheduled time and both switches are enabled, the scheduler
                   creates one idempotent publication and sends it through Instagram&apos;s container flow.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="conversation-panel" id="inbox">
+          <div className="conversation-heading">
+            <div>
+              <p className="eyebrow">COMMENTS + DMS</p>
+              <h2>Conversation intelligence inbox</h2>
+              <p className="panel-copy">
+                Signed Instagram webhooks are routed to this tenant, classified without sender identity,
+                and turned into human-review reply drafts plus privacy-safe marketing signals.
+              </p>
+            </div>
+            <span className="conversation-safety-badge">Auto reply OFF</span>
+          </div>
+
+          <div className="conversation-switches">
+            <div>
+              <span>Conversation intelligence</span>
+              <strong>{conversationState?.enabled ? "ON" : "OFF"}</strong>
+              <button
+                onClick={() =>
+                  setConversationSetting(
+                    "conversation_intelligence_enabled",
+                    !conversationState?.enabled,
+                  )
+                }
+                disabled={conversationBusy}
+              >
+                {conversationState?.enabled ? "Disable" : "Enable"}
+              </button>
+            </div>
+            <div>
+              <span>Reply drafts</span>
+              <strong>{conversationState?.reply_drafts_enabled ? "ON" : "OFF"}</strong>
+              <button
+                onClick={() =>
+                  setConversationSetting(
+                    "reply_drafts_enabled",
+                    !conversationState?.reply_drafts_enabled,
+                  )
+                }
+                disabled={conversationBusy || !conversationState?.enabled}
+              >
+                {conversationState?.reply_drafts_enabled ? "Disable drafts" : "Enable drafts"}
+              </button>
+            </div>
+            <div>
+              <span>Comments scope</span>
+              <strong>{conversationState?.webhook.comments_scope ? "GRANTED" : "MISSING"}</strong>
+              <small>instagram_business_manage_comments</small>
+            </div>
+            <div>
+              <span>DM scope</span>
+              <strong>{conversationState?.webhook.messages_scope ? "GRANTED" : "MISSING"}</strong>
+              <small>instagram_business_manage_messages</small>
+            </div>
+          </div>
+
+          <div className="webhook-setup">
+            <div>
+              <span>Webhook callback</span>
+              <code>{conversationState?.webhook.callback_url || "Not loaded"}</code>
+            </div>
+            <button onClick={copyWebhookUrl} disabled={!conversationState?.webhook.callback_url}>
+              Copy callback
+            </button>
+            <span className={conversationState?.webhook.verify_token_configured ? "webhook-ok" : "webhook-missing"}>
+              Verify token {conversationState?.webhook.verify_token_configured ? "configured" : "missing"}
+            </span>
+            <span className={conversationState?.webhook.signature_secret_configured ? "webhook-ok" : "webhook-missing"}>
+              Signature secret {conversationState?.webhook.signature_secret_configured ? "configured" : "missing"}
+            </span>
+          </div>
+
+          <div className="conversation-stats">
+            <div><span>Signals</span><strong>{conversationState?.stats.signals ?? 0}</strong></div>
+            <div><span>Comments</span><strong>{conversationState?.stats.comments ?? 0}</strong></div>
+            <div><span>DMs</span><strong>{conversationState?.stats.dms ?? 0}</strong></div>
+            <div><span>Questions</span><strong>{conversationState?.stats.questions ?? 0}</strong></div>
+            <div><span>Ready to contact</span><strong>{conversationState?.stats.ready_to_contact ?? 0}</strong></div>
+          </div>
+
+          {(conversationState?.top_intents.length ?? 0) > 0 ? (
+            <div className="conversation-insights">
+              <div>
+                <span>Top audience needs</span>
+                <div className="intent-chips">
+                  {conversationState?.top_intents.map((intent) => (
+                    <span key={intent.intent}>
+                      {intent.intent.replaceAll("_", " ")} · {intent.count} · {intent.confidence}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span>Recurring questions</span>
+                <div className="question-list">
+                  {conversationState?.top_questions.slice(0, 6).map((question, index) => (
+                    <p key={`${question.question}-${index}`}>
+                      <strong>{question.count}×</strong> {question.question || "General question"}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="inbox-list">
+            {(conversationState?.recent_events ?? []).map((event) => (
+              <article className="inbox-card" key={event.id}>
+                <div className="inbox-card-head">
+                  <div>
+                    <span>
+                      {event.source_kind === "dm" ? "Direct message" : "Comment"}
+                      {event.sender_username ? ` · @${event.sender_username}` : ""}
+                    </span>
+                    <small>
+                      {event.received_at ? new Date(event.received_at).toLocaleString() : ""}
+                    </small>
+                  </div>
+                  <span className={`inbox-processing inbox-processing-${event.processing_status}`}>
+                    {event.processing_status.replaceAll("_", " ")}
+                  </span>
+                </div>
+
+                <p className="inbox-message">
+                  {event.body || (event.message_type === "attachment" ? "Attachment / shared media" : "No text")}
+                </p>
+
+                {event.signal ? (
+                  <div className="inbox-signal">
+                    <span>{event.signal.intent.replaceAll("_", " ")}</span>
+                    <span>{event.signal.planning_stage.replaceAll("_", " ")}</span>
+                    <span>{event.signal.locale.toUpperCase()}</span>
+                    <span>{event.signal.confidence} confidence</span>
+                    {event.signal.canonical_question ? (
+                      <p><strong>Question:</strong> {event.signal.canonical_question}</p>
+                    ) : null}
+                    {event.signal.content_opportunity ? (
+                      <p><strong>Content opportunity:</strong> {event.signal.content_opportunity}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {event.reply_draft ? (
+                  <div className={`reply-draft reply-draft-${event.reply_draft.status}`}>
+                    <div>
+                      <strong>AI reply draft</strong>
+                      <span>
+                        {event.reply_draft.channel.replaceAll("_", " ")} · {event.reply_draft.status.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                    {event.reply_draft.body ? <p>{event.reply_draft.body}</p> : null}
+                    {event.reply_draft.rationale ? <small>{event.reply_draft.rationale}</small> : null}
+                    {event.reply_draft.safety_flags.length ? (
+                      <div className="reply-flags">
+                        {event.reply_draft.safety_flags.map((flag) => <span key={flag}>{flag}</span>)}
+                      </div>
+                    ) : null}
+                    <em>Review only · no send action exists in this milestone.</em>
+                  </div>
+                ) : null}
+
+                {event.processing_error ? (
+                  <p className="publication-error">{event.processing_error}</p>
+                ) : null}
+              </article>
+            ))}
+
+            {!conversationState?.recent_events.length ? (
+              <div className="empty-inbox-state">
+                <strong>No inbound Instagram conversations yet</strong>
+                <p>
+                  Configure the Meta webhook callback and subscribe comment/message events. New signed webhook
+                  deliveries will appear here automatically.
                 </p>
               </div>
             ) : null}

@@ -23,6 +23,8 @@ export type Tenant = {
   settings?: {
     autopilot_enabled: boolean;
     publishing_enabled: boolean;
+    conversation_intelligence_enabled: boolean;
+    reply_drafts_enabled: boolean;
     approval_mode: string;
     default_languages: string[] | null;
   } | null;
@@ -494,4 +496,85 @@ export type PublisherState = {
   publications: PublisherPublication[];
   supported_content_types: string[];
   publishing_active: boolean;
+};
+
+
+export type ConversationSignal = {
+  locale: string;
+  intent: string;
+  planning_stage: string;
+  is_question: boolean;
+  canonical_question: string | null;
+  content_opportunity: string | null;
+  confidence: "low" | "medium" | "high";
+};
+
+export type ConversationReplyDraft = {
+  status: "draft" | "needs_human" | "no_reply";
+  channel: "private_dm" | "public_comment";
+  language: string;
+  body: string | null;
+  rationale: string | null;
+  safety_flags: string[];
+  generated_at: string | null;
+};
+
+export type ConversationEvent = {
+  id: number;
+  source_kind: "comment" | "dm";
+  sender_username: string | null;
+  body: string | null;
+  message_type: string;
+  reply_eligible: boolean;
+  processing_status: string;
+  processing_error: string | null;
+  received_at: string | null;
+  signal: ConversationSignal | null;
+  reply_draft: ConversationReplyDraft | null;
+};
+
+export type ConversationIntelligenceState = {
+  enabled: boolean;
+  reply_drafts_enabled: boolean;
+  auto_reply_enabled: boolean;
+  webhook: {
+    callback_url: string;
+    verify_token_configured: boolean;
+    signature_secret_configured: boolean;
+    connection_account_id: string | null;
+    username: string | null;
+    comments_scope: boolean;
+    messages_scope: boolean;
+  };
+  stats: {
+    signals: number;
+    comments: number;
+    dms: number;
+    questions: number;
+    ready_to_contact: number;
+    failed_processing: number;
+  };
+  top_intents: Array<{
+    intent: string;
+    count: number;
+    comments: number;
+    dms: number;
+    questions: number;
+    ready_to_contact: number;
+    confidence: string;
+  }>;
+  top_questions: Array<{
+    question: string | null;
+    intent: string | null;
+    count: number;
+    confidence: string;
+  }>;
+  recent_events: ConversationEvent[];
+  rules: {
+    private_inbox_text_encrypted_at_rest: boolean;
+    sender_ids_encrypted_at_rest: boolean;
+    sender_identity_sent_to_ai: boolean;
+    raw_messages_used_by_director: boolean;
+    auto_reply: boolean;
+  };
 };
