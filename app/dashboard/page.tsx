@@ -1978,7 +1978,7 @@ export default function DashboardPage() {
                   </div>
                 ) : null}
 
-                {["failed", "retry_scheduled", "reconcile_required"].includes(publication.status) ? (
+                {["failed", "retry_scheduled", "reconcile_required", "reconcile_manual"].includes(publication.status) ? (
                   <button
                     className="publisher-retry"
                     onClick={() => retryPublication(publication.id)}
