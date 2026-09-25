@@ -6,6 +6,18 @@ import { useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
 import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
+const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
+  instagram_sync: "Instagram sync",
+  learning: "Learning",
+  director: "SMM Director",
+  campaign: "Campaign Planner",
+  creator_critic: "Creator + Critic",
+  calendar: "Calendar",
+  visual: "Visual + Reel",
+  approval: "Approval",
+  publisher_ready: "Publisher ready",
+};
+
 export default function DashboardPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse["data"] | null>(null);
@@ -864,6 +876,7 @@ export default function DashboardPage() {
 
         <nav>
           <a className="active" href="#overview">Overview</a>
+          <a href="#autopilot">Autopilot</a>
           <a href="#knowledge">Knowledge</a>
           <a href="#agents">AI agents</a>
           <a href="#content">Content</a>
@@ -898,20 +911,151 @@ export default function DashboardPage() {
 
         <section className="metric-grid" id="overview">
           <article className="metric-card">
-            <span>Autopilot</span>
-            <strong>{settings?.autopilot_enabled ? "ON" : "OFF"}</strong>
-            <p>Starts disabled for every new business.</p>
+            <span>Operating mode</span>
+            <strong>{autopilotStatus?.capabilities.mode || (settings?.autopilot_enabled ? "enabled" : "manual")}</strong>
+            <p>
+              {autopilotStatus?.capabilities.stop_after
+                ? `Pipeline stops at: ${autopilotStatus.capabilities.stop_after.replaceAll("_", " ")}.`
+                : "Autopilot state is loading."}
+            </p>
           </article>
           <article className="metric-card">
             <span>Publishing</span>
-            <strong>{settings?.publishing_enabled ? "ON" : "OFF"}</strong>
-            <p>Tenant kill switch is independent from every other client.</p>
+            <strong>{autopilotStatus?.capabilities.approved_publishing_allowed ? "READY" : "BLOCKED"}</strong>
+            <p>
+              {autopilotStatus?.capabilities.automatic_publishing_allowed
+                ? "Automatic publishing is allowed for approved supported content."
+                : "Safety switches, token state, or permissions currently block automatic publishing."}
+            </p>
           </article>
           <article className="metric-card">
-            <span>Approval mode</span>
-            <strong>{settings?.approval_mode?.replaceAll("_", " ") || "approval required"}</strong>
-            <p>Full autopilot will be enabled only after setup.</p>
+            <span>Reel generation</span>
+            <strong>
+              {autopilotStatus?.capabilities.content_generation?.reel_generation_available
+                ? "READY"
+                : "NO SOURCE VIDEO"}
+            </strong>
+            <p>
+              {autopilotStatus?.capabilities.content_generation
+                ? `${autopilotStatus.capabilities.content_generation.usable_reel_sources} usable source video(s).`
+                : "Media capability is loading."}
+            </p>
           </article>
+        </section>
+
+        <section className="autopilot-panel" id="autopilot">
+          <div className="autopilot-heading">
+            <div>
+              <p className="eyebrow">RESUMABLE ORCHESTRATION</p>
+              <h2>Autopilot pipeline</h2>
+              <p className="panel-copy">
+                Each stage is saved separately. If an AI request fails or times out,
+                completed stages stay intact and the same run resumes from its failed checkpoint.
+              </p>
+            </div>
+            <div className="autopilot-actions">
+              <span className={`run-badge run-${autopilotStatus?.latest_run?.status || "idle"}`}>
+                {autopilotStatus?.latest_run?.status || "idle"}
+              </span>
+              {autopilotStatus?.latest_run?.status === "failed" ? (
+                <button
+                  className="button ghost"
+                  onClick={() => resumeAutopilot(autopilotStatus.latest_run!)}
+                  disabled={autopilotAction}
+                >
+                  {autopilotAction ? "Resuming…" : "Resume failed cycle"}
+                </button>
+              ) : (
+                <button
+                  className="button primary"
+                  onClick={startAutopilot}
+                  disabled={
+                    autopilotAction ||
+                    !autopilotStatus?.capabilities.autopilot_enabled ||
+                    ["queued", "running"].includes(autopilotStatus?.latest_run?.status || "")
+                  }
+                >
+                  {autopilotAction ? "Starting…" : "Run Autopilot"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {autopilotMessage ? <p className="sync-success">{autopilotMessage}</p> : null}
+
+          {!autopilotStatus?.capabilities.autopilot_enabled ? (
+            <div className="autopilot-notice">
+              Autopilot is disabled for this tenant. Enable it in tenant settings before starting an automatic cycle.
+            </div>
+          ) : null}
+
+          {autopilotStatus?.latest_run?.error ? (
+            <div className="autopilot-error">
+              <strong>Last failure</strong>
+              <p>{autopilotStatus.latest_run.error}</p>
+            </div>
+          ) : null}
+
+          <div className="autopilot-summary">
+            <div>
+              <span>Mode</span>
+              <strong>{autopilotStatus?.capabilities.mode || "—"}</strong>
+            </div>
+            <div>
+              <span>Run</span>
+              <strong>{autopilotStatus?.latest_run ? `#${autopilotStatus.latest_run.id}` : "—"}</strong>
+            </div>
+            <div>
+              <span>Started</span>
+              <strong>
+                {autopilotStatus?.latest_run?.started_at
+                  ? new Date(autopilotStatus.latest_run.started_at).toLocaleString()
+                  : "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Completed stages</span>
+              <strong>
+                {autopilotStatus?.latest_run
+                  ? `${autopilotStatus.latest_run.steps.filter((step) => ["completed", "skipped"].includes(step.status)).length}/${autopilotStatus.latest_run.steps.length}`
+                  : "0/0"}
+              </strong>
+            </div>
+          </div>
+
+          <div className="autopilot-steps">
+            {(autopilotStatus?.latest_run?.steps || Object.keys(AUTOPILOT_STAGE_LABELS).map((stage, index) => ({
+              id: index + 1,
+              sequence: (index + 1) * 10,
+              stage,
+              status: "pending" as const,
+              attempt: 0,
+              request: {},
+              result: {},
+              error: null,
+              started_at: null,
+              completed_at: null,
+            }))).map((step) => (
+              <article className={`autopilot-step step-${step.status}`} key={step.id}>
+                <div className="step-index">{String(step.sequence / 10).padStart(2, "0")}</div>
+                <div className="step-copy">
+                  <strong>{AUTOPILOT_STAGE_LABELS[step.stage] || step.stage.replaceAll("_", " ")}</strong>
+                  <span>
+                    {step.status === "failed" && step.error
+                      ? step.error
+                      : step.status === "running"
+                        ? "Running now…"
+                        : step.status === "completed"
+                          ? "Saved checkpoint"
+                          : step.status === "skipped"
+                            ? "Skipped by current mode or capability"
+                            : "Waiting"}
+                  </span>
+                </div>
+                <span className={`step-status status-${step.status}`}>{step.status}</span>
+              </article>
+            ))}
+          </div>
         </section>
 
         {instagram && instagramPerformance ? (
@@ -1153,7 +1297,7 @@ export default function DashboardPage() {
           <article className="panel director-panel" id="agents">
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">SHADOW MODE</p>
+                <p className="eyebrow">{(autopilotStatus?.capabilities.mode || "strategy").toUpperCase()} MODE</p>
                 <h2>AI agent team</h2>
               </div>
               <span className="crown">♛</span>
@@ -1174,12 +1318,16 @@ export default function DashboardPage() {
               ]).map((agent) => (
                 <div className="agent-row" key={agent.name}>
                   <span>{agent.name}</span>
-                  <em className={agent.status === "installed" ? "agent-ready" : ""}>
-                    {agent.status === "installed"
-                      ? agent.mode?.replaceAll("_", " ") || "installed"
-                      : agent.status === "disabled"
-                        ? "Safety locked"
-                        : "Next milestone"}
+                  <em className={["installed", "enabled", "manual"].includes(agent.status) ? "agent-ready" : ""}>
+                    {agent.status === "enabled"
+                      ? agent.mode?.replaceAll("_", " ") || "enabled"
+                      : agent.status === "manual"
+                        ? agent.mode?.replaceAll("_", " ") || "manual"
+                        : agent.status === "installed"
+                          ? agent.mode?.replaceAll("_", " ") || "installed"
+                          : agent.status === "disabled"
+                            ? "Disabled / unavailable"
+                            : "Next milestone"}
                   </em>
                 </div>
               ))}
@@ -1207,7 +1355,7 @@ export default function DashboardPage() {
                 {runningDirector ||
                 ["queued", "starting", "running"].includes(director?.latest_run?.status || "")
                   ? "Director running…"
-                  : "Run Shadow Director"}
+                  : "Run Director"}
               </button>
             </div>
 
