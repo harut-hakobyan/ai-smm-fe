@@ -153,6 +153,8 @@ export type DirectorRun = {
 };
 
 export type DirectorState = {
+  mode?: "manual" | "draft" | "approval" | "autopilot";
+  capabilities?: AutopilotCapabilities;
   shadow_mode: boolean;
   configured: boolean;
   enabled: boolean;
@@ -231,6 +233,7 @@ export type ContentGenerationRun = {
 };
 
 export type ContentDraftState = {
+  mode?: "manual" | "draft" | "approval" | "autopilot";
   shadow_mode: boolean;
   publishing_allowed: boolean;
   creator_enabled: boolean;
@@ -290,6 +293,7 @@ export type ContentCalendarPlan = {
 };
 
 export type ContentCalendarState = {
+  mode?: "manual" | "draft" | "approval" | "autopilot";
   shadow_mode: boolean;
   publishing_allowed: boolean;
   active_plan: ContentCalendarPlan | null;
@@ -329,8 +333,8 @@ export type VisualAsset = {
   supersedes_asset_id: number | null;
   version: number;
   status: "generated" | "approved" | "needs_revision" | "rejected";
-  asset_type: "image";
-  purpose: "post_image" | "carousel_cover" | "reel_cover";
+  asset_type: "image" | "video";
+  purpose: "post_image" | "carousel_cover" | "reel_cover" | "reel";
   mime_type: string;
   width: number | null;
   height: number | null;
@@ -369,6 +373,7 @@ export type VisualGenerationRun = {
 };
 
 export type VisualAssetState = {
+  mode?: "manual" | "draft" | "approval" | "autopilot";
   shadow_mode: boolean;
   publishing_allowed: boolean;
   enabled: boolean;
@@ -385,7 +390,7 @@ export type VisualAssetState = {
 
 export type ApprovalHistoryEvent = {
   id: number;
-  action: "approved" | "changes_requested" | "rejected";
+  action: "approved" | "auto_approved" | "changes_requested" | "rejected";
   from_status: string | null;
   to_status: string;
   comment: string | null;
@@ -444,6 +449,10 @@ export type ApprovalQueueItem = {
 };
 
 export type ApprovalQueueState = {
+  mode?: "manual" | "draft" | "approval" | "autopilot";
+  approval_mode?: string;
+  human_approval_required?: boolean;
+  automatic_approval_allowed?: boolean;
   shadow_mode: boolean;
   publishing_allowed: boolean;
   active_plan_id: number | null;
@@ -492,6 +501,8 @@ export type PublisherState = {
   instagram_username: string | null;
   publish_scope_granted: boolean;
   photo_ready: number;
+  reel_ready?: number;
+  supported_ready?: number;
   unsupported_ready: number;
   due_now: number;
   publications: PublisherPublication[];
