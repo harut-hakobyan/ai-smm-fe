@@ -2146,3 +2146,98 @@ input:focus, select:focus { border-color: var(--accent); }
   overflow-wrap:anywhere;
 }
 .knowledge-source-link:hover { color:var(--accent); }
+
+
+.onboarding-website-import {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+  margin-top:18px;
+  padding:13px;
+  border:1px solid rgba(141,255,180,.12);
+  border-radius:11px;
+  background:rgba(141,255,180,.025);
+}
+.onboarding-website-import > div {
+  min-width:240px;
+  flex:1;
+}
+.onboarding-website-import span {
+  display:block;
+  margin-bottom:4px;
+  color:var(--muted);
+  font-size:9px;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.07em;
+}
+.onboarding-website-import strong {
+  display:block;
+  color:var(--text);
+  overflow-wrap:anywhere;
+}
+.onboarding-website-import p {
+  margin:5px 0 0;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.45;
+}
+.onboarding-website-import small {
+  width:100%;
+  color:#dce1e8;
+  font-size:10px;
+}
+.onboarding-knowledge-unverified {
+  border-color:rgba(255,207,142,.18) !important;
+  background:rgba(255,207,142,.025) !important;
+}
+.onboarding-knowledge-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:9px;
+  margin-bottom:5px;
+}
+.onboarding-knowledge-head span {
+  color:var(--muted);
+  font-size:9px;
+  text-transform:uppercase;
+}
+.onboarding-knowledge-head em {
+  color:#ffcf8e;
+  font-size:9px;
+  font-style:normal;
+  font-weight:850;
+  white-space:nowrap;
+}
+.onboarding-knowledge-list article > a {
+  display:block;
+  margin:7px 0;
+  color:var(--accent);
+  font-size:10px;
+}
+.onboarding-knowledge-actions {
+  display:flex;
+  gap:7px;
+  flex-wrap:wrap;
+  margin-top:9px;
+}
+.onboarding-knowledge-actions button {
+  border:1px solid var(--line);
+  border-radius:7px;
+  padding:6px 8px;
+  background:transparent;
+  color:#ff9eaa;
+  cursor:pointer;
+}
+.onboarding-knowledge-actions button.verify {
+  border-color:rgba(141,255,180,.22);
+  color:var(--accent);
+  background:rgba(141,255,180,.04);
+}
+.onboarding-knowledge-actions button:disabled {
+  opacity:.45;
+  cursor:not-allowed;
+}
