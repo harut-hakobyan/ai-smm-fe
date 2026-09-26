@@ -181,6 +181,7 @@ export default function DashboardPage() {
   const [manualStoryRenderingMode, setManualStoryRenderingMode] = useState<StoryRenderingMode>("system");
   const [manualImageProvider, setManualImageProvider] = useState<ImageGenerationProvider>("openai");
   const [manualImageModel, setManualImageModel] = useState("gpt-image-2.5-sunburst");
+  const [manualAllowAiImages, setManualAllowAiImages] = useState(false);
   const [manualAutopilotLike, setManualAutopilotLike] = useState(true);
   const [manualUseDirector, setManualUseDirector] = useState(true);
   const [manualAction, setManualAction] = useState<"draft" | "approval" | "schedule">("approval");
@@ -829,6 +830,7 @@ export default function DashboardPage() {
         story_rendering_mode: manualContentType === "story" ? manualStoryRenderingMode : "system",
         image_generation_provider: manualImageProvider,
         image_generation_model: manualImageModel,
+        allow_ai_images: manualAllowAiImages,
         generation_mode: manualAutopilotLike ? "autopilot_like" : "quick",
         use_latest_director_context: manualAutopilotLike && manualUseDirector,
         post_generation_action: manualAction,
@@ -2532,6 +2534,35 @@ export default function DashboardPage() {
               </label>
 
               {["photo", "carousel", "story"].includes(manualContentType) ? (
+                <div className="story-ai-render-control manual-create-wide">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={manualAllowAiImages}
+                      onChange={(event) => {
+                        setManualAllowAiImages(event.target.checked);
+                        if (!event.target.checked) {
+                          setManualStoryRenderingMode("system");
+                        }
+                      }}
+                      disabled={manualRunning}
+                    />
+                    <span>
+                      <strong>Allow AI edit / generate images</strong>
+                      <small>
+                        Off uses only real Media Library images with local crop/resize. On still prefers real images first and uses AI only when a slide needs transformation or a unique source is unavailable.
+                      </small>
+                    </span>
+                  </label>
+                  <p>
+                    {manualAllowAiImages
+                      ? "Hybrid mode: real media first, AI image edits only when needed."
+                      : "Real-media-only mode: no image-generation/edit API calls. A carousel fails safely if there are not enough unique relevant real images."}
+                  </p>
+                </div>
+              ) : null}
+
+              {manualAllowAiImages && ["photo", "carousel", "story"].includes(manualContentType) ? (
                 <label className="manual-create-wide">
                   <span>Image generation model</span>
                   <select
@@ -2601,11 +2632,14 @@ export default function DashboardPage() {
                   <label>
                     <input
                       type="checkbox"
-                      checked={manualStoryRenderingMode === "ai_full_creative"}
+                      checked={
+                        manualAllowAiImages
+                        && manualStoryRenderingMode === "ai_full_creative"
+                      }
                       onChange={(event) => setManualStoryRenderingMode(
                         event.target.checked ? "ai_full_creative" : "system",
                       )}
-                      disabled={manualRunning}
+                      disabled={manualRunning || !manualAllowAiImages}
                     />
                     <span>
                       <strong>AI Full Creative</strong>
@@ -2788,7 +2822,14 @@ export default function DashboardPage() {
                           </span>
                         </>
                       ) : null}
-                      {run.image_generation_model ? (
+                      <span>
+                        Visual mode <strong>
+                          {run.allow_ai_images
+                            ? "Real media + AI when needed"
+                            : "Real media only"}
+                        </strong>
+                      </span>
+                      {run.allow_ai_images && run.image_generation_model ? (
                         <span>
                           Image model <strong>
                             {(run.image_generation_provider || "openai") + " · " + run.image_generation_model}
