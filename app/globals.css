@@ -532,6 +532,43 @@ input:focus, select:focus { border-color: var(--accent); }
   align-items: flex-start;
 }
 .draft-card-head > div { min-width: 0; }
+.draft-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.draft-delete-button,
+.draft-delete-all {
+  border: 1px solid rgba(255,142,157,.24);
+  background: rgba(255,142,157,.06);
+  color: var(--danger);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.draft-delete-button:hover:not(:disabled),
+.draft-delete-all:hover:not(:disabled) {
+  background: rgba(255,142,157,.12);
+  border-color: rgba(255,142,157,.4);
+}
+.draft-delete-button:disabled,
+.draft-delete-all:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.draft-cleanup-message {
+  margin: 12px 0 0;
+  border: 1px solid rgba(141,255,180,.16);
+  background: rgba(141,255,180,.04);
+  color: #dcebe1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
 .draft-card-head > div > span {
   color: var(--accent);
   font-size: 10px;
