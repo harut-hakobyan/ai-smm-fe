@@ -2446,13 +2446,13 @@ export default function DashboardPage() {
                     <span>
                       <strong>AI Full Creative</strong>
                       <small>
-                        ChatGPT image generation creates the premium Story design, layout, lighting, decorative details and blank CTA treatment. Exact text is then added with real fonts for reliable Armenian and multilingual typography.
+                        AI generates only the premium background photograph. ChatGPT then returns a structured design JSON for typography, divider, heart, CTA, icon and handle placement, and our renderer draws everything exactly with real fonts.
                       </small>
                     </span>
                   </label>
                   {manualStoryRenderingMode === "ai_full_creative" ? (
                     <p>
-                      Uses the transformed/source-grounded Story as the visual reference, keeps the product recognizable, lets AI build the premium visual skeleton, then places the approved headline, CTA and handle deterministically in the AI-designed regions. Visual Critic still reviews the final image and can trigger a revision.
+                      Uses the transformed/source-grounded Story as the visual reference, keeps the product recognizable, generates a text-free premium background, then executes the ChatGPT design plan deterministically. Visual Critic still reviews the finished Story and can trigger a revision.
                     </p>
                   ) : (
                     <p>
