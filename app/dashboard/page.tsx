@@ -161,8 +161,12 @@ export default function DashboardPage() {
   const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
   const [publisherBusy, setPublisherBusy] = useState(false);
   const [publisherRetryId, setPublisherRetryId] = useState<number | null>(null);
+  const [publisherCleanupBusy, setPublisherCleanupBusy] = useState<number | "all" | null>(null);
+  const [publisherCleanupMessage, setPublisherCleanupMessage] = useState("");
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
   const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
+  const [approvalCleanupBusy, setApprovalCleanupBusy] = useState<number | "all" | null>(null);
+  const [approvalCleanupMessage, setApprovalCleanupMessage] = useState("");
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
   const [draftDeleteBusy, setDraftDeleteBusy] = useState<string | "all" | null>(null);
@@ -186,8 +190,13 @@ export default function DashboardPage() {
   const [manualScheduledFor, setManualScheduledFor] = useState("");
   const [manualBusy, setManualBusy] = useState(false);
   const [manualMessage, setManualMessage] = useState("");
+  const [manualCleanupBusy, setManualCleanupBusy] = useState<number | "all" | null>(null);
   const [planningCalendar, setPlanningCalendar] = useState(false);
+  const [calendarCleanupBusy, setCalendarCleanupBusy] = useState<number | "all" | null>(null);
+  const [calendarCleanupMessage, setCalendarCleanupMessage] = useState("");
   const [generatingVisuals, setGeneratingVisuals] = useState(false);
+  const [visualCleanupBusy, setVisualCleanupBusy] = useState<string | "all" | null>(null);
+  const [visualCleanupMessage, setVisualCleanupMessage] = useState("");
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
