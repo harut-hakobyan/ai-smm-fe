@@ -2878,6 +2878,8 @@ export default function DashboardPage() {
           <div className="publisher-counts">
             <span>Ready photos <strong>{publisherState?.photo_ready ?? 0}</strong></span>
             <span>Ready Stories <strong>{publisherState?.story_ready ?? 0}</strong></span>
+            <span>Image Stories <strong>{publisherState?.story_image_ready ?? 0}</strong></span>
+            <span>Video Stories <strong>{publisherState?.story_video_ready ?? 0}</strong></span>
             <span>Due now <strong>{publisherState?.due_now ?? 0}</strong></span>
             <span>Unsupported ready items <strong>{publisherState?.unsupported_ready ?? 0}</strong></span>
             <span>Supported now <strong>{publisherState?.supported_content_types.join(", ") || "photo"}</strong></span>
