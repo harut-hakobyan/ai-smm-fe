@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryRenderingMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -178,10 +178,11 @@ export default function DashboardPage() {
   const [manualFunnelStage, setManualFunnelStage] = useState("consideration");
   const [manualCta, setManualCta] = useState("");
   const [manualStoryOverlayMode, setManualStoryOverlayMode] = useState<StoryOverlayMode>("auto");
-  const [manualStoryRenderingMode, setManualStoryRenderingMode] = useState<StoryRenderingMode>("system");
   const [manualImageProvider, setManualImageProvider] = useState<ImageGenerationProvider>("openai");
   const [manualImageModel, setManualImageModel] = useState("gpt-image-2.5-sunburst");
   const [manualAllowAiImages, setManualAllowAiImages] = useState(false);
+  const [manualAllowAiStoryImages, setManualAllowAiStoryImages] = useState(false);
+  const [manualStoryVisualMode, setManualStoryVisualMode] = useState<StoryVisualMode>("ai_enhance");
   const [manualAutopilotLike, setManualAutopilotLike] = useState(true);
   const [manualUseDirector, setManualUseDirector] = useState(true);
   const [manualAction, setManualAction] = useState<"draft" | "approval" | "schedule">("approval");
@@ -549,6 +550,49 @@ export default function DashboardPage() {
     );
   }
 
+  async function setAutopilotStoryAiEnabled(enabled: boolean) {
+    const currentMode = details?.settings?.story_visual_mode;
+    const nextMode: StoryVisualMode = enabled
+      ? (
+        currentMode === "ai_full_creative" || currentMode === "ai_enhance"
+          ? currentMode
+          : "ai_enhance"
+      )
+      : "smart_real_media";
+
+    await updateTenantSettings(
+      {
+        allow_ai_story_images: enabled,
+        story_visual_mode: nextMode,
+      },
+      "story-ai",
+    );
+
+    setAutopilotMessage(
+      enabled
+        ? "Story AI modification enabled in " + nextMode.replaceAll("_", " ") + " mode. Real Media Library images remain the factual source."
+        : "Story AI modification disabled. Autopilot Stories now use Smart real media with local rendering and no image-generation/edit API call.",
+    );
+  }
+
+  async function setAutopilotStoryVisualMode(mode: StoryVisualMode) {
+    await updateTenantSettings(
+      {
+        allow_ai_story_images: mode !== "smart_real_media",
+        story_visual_mode: mode,
+      },
+      "story-visual-mode",
+    );
+
+    setAutopilotMessage(
+      mode === "ai_full_creative"
+        ? "Story mode set to AI Full Creative. The final composition uses one image-model call and at most one AI revision."
+        : mode === "ai_enhance"
+          ? "Story mode set to AI Enhance. Good real source images remain untouched; AI edits only weaker sources."
+          : "Story mode set to Smart real media. Stories use real Media Library images and local rendering.",
+    );
+  }
+
   async function setAgentEnabled(stage: string, enabled: boolean) {
     const current = details?.settings?.agent_overrides ?? {};
     const payload: Record<string, unknown> = {
@@ -827,7 +871,25 @@ export default function DashboardPage() {
         funnel_stage: manualFunnelStage,
         cta: manualCta.trim() || null,
         story_overlay_mode: manualContentType === "story" ? manualStoryOverlayMode : "none",
-        story_rendering_mode: manualContentType === "story" ? manualStoryRenderingMode : "system",
+        story_rendering_mode:
+          manualContentType === "story"
+          && manualAllowAiImages
+          && manualAllowAiStoryImages
+          && manualStoryVisualMode === "ai_full_creative"
+            ? "ai_full_creative"
+            : "system",
+        story_visual_mode:
+          manualContentType === "story"
+            ? (
+              manualAllowAiImages && manualAllowAiStoryImages
+                ? manualStoryVisualMode
+                : "smart_real_media"
+            )
+            : "smart_real_media",
+        allow_ai_story_images:
+          manualContentType === "story"
+          && manualAllowAiImages
+          && manualAllowAiStoryImages,
         image_generation_provider: manualImageProvider,
         image_generation_model: manualImageModel,
         allow_ai_images: manualAllowAiImages,
@@ -935,8 +997,7 @@ export default function DashboardPage() {
           ? "Draft removed from Content and safely archived because it is already referenced by later workflow stages."
           : "Draft deleted permanently.",
       );
-      await loadDrafts();
-    } catch (caught) {
+      await loadDrafts();    } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setDraftDeleteBusy(null);
@@ -1042,15 +1103,7 @@ export default function DashboardPage() {
 
     try {
       const { data } = await api.put<{
-        data: {
-          autopilot_enabled: boolean;
-          publishing_enabled: boolean;
-          conversation_intelligence_enabled: boolean;
-          reply_drafts_enabled: boolean;
-          reply_sending_enabled: boolean;
-          approval_mode: string;
-          default_languages: string[] | null;
-        };
+        data: NonNullable<Tenant["settings"]>;
       }>(`/api/v1/tenants/${selectedSlug}/settings`, {
         [key]: enabled,
         ...(key === "conversation_intelligence_enabled"
@@ -1146,15 +1199,7 @@ export default function DashboardPage() {
 
     try {
       const { data } = await api.put<{
-        data: {
-          autopilot_enabled: boolean;
-          publishing_enabled: boolean;
-          conversation_intelligence_enabled: boolean;
-          reply_drafts_enabled: boolean;
-          reply_sending_enabled: boolean;
-          approval_mode: string;
-          default_languages: string[] | null;
-        };
+        data: NonNullable<Tenant["settings"]>;
       }>(`/api/v1/tenants/${selectedSlug}/settings`, {
         publishing_enabled: enabled,
       });
@@ -1550,6 +1595,56 @@ export default function DashboardPage() {
                 {autopilotStatus?.capabilities.autopilot_enabled ? "ON" : "OFF"}
               </button>
             </div>
+            <div className="story-ai-render-control">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={details?.settings?.allow_ai_story_images === true}
+                  onChange={(event) =>
+                    void setAutopilotStoryAiEnabled(event.target.checked)
+                  }
+                  disabled={agentSettingsBusy !== null}
+                />
+                <span>
+                  <strong>Allow AI modify Story images</strong>
+                  <small>
+                    Off is the cheapest Smart real media path: real Media Library photo, one low-cost Story copy/layout plan, deterministic local placement/rendering, and no image AI or Visual Critic.
+                  </small>
+                </span>
+              </label>
+
+              {details?.settings?.allow_ai_story_images ? (
+                <div className="story-overlay-options">
+                  {([
+                    ["ai_enhance", "AI Enhance"],
+                    ["ai_full_creative", "AI Full Creative"],
+                  ] as Array<[StoryVisualMode, string]>).map(([value, label]) => (
+                    <button
+                      type="button"
+                      key={value}
+                      className={
+                        details?.settings?.story_visual_mode === value
+                          ? "is-active"
+                          : ""
+                      }
+                      onClick={() => void setAutopilotStoryVisualMode(value)}
+                      disabled={agentSettingsBusy !== null}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <p>
+                {details?.settings?.allow_ai_story_images
+                  ? details.settings.story_visual_mode === "ai_full_creative"
+                    ? "Full Creative: start from the untouched real source, make one final AI composition, then run at most one AI Visual Critic revision."
+                    : "AI Enhance: use the real source unchanged when it is already suitable; call the image model only when its size/orientation/analysis indicates enhancement is needed."
+                  : "Smart real media: no Story image-generation/edit call, deterministic local placement, and no AI Visual Critic for the untouched real image."}
+              </p>
+            </div>
+
             <div className="autopilot-actions">
               <span className={`run-badge run-${autopilotStatus?.latest_run?.status || "idle"}`}>
                 {autopilotStatus?.latest_run?.status || "idle"}
@@ -1901,8 +1996,7 @@ export default function DashboardPage() {
                       </div>
                       {asset.analysis.seasonality ? (
                         <div className="media-seasonality">
-                          <div>
-                            <strong>Season fit</strong>
+                          <div>                            <strong>Season fit</strong>
                             <span>{asset.analysis.seasonality.replaceAll("_", " ")}</span>
                           </div>
                           {(asset.analysis.seasonal_fit ?? []).length ? (
@@ -2542,7 +2636,8 @@ export default function DashboardPage() {
                       onChange={(event) => {
                         setManualAllowAiImages(event.target.checked);
                         if (!event.target.checked) {
-                          setManualStoryRenderingMode("system");
+                          setManualAllowAiStoryImages(false);
+                          setManualStoryVisualMode("ai_enhance");
                         }
                       }}
                       disabled={manualRunning}
@@ -2632,31 +2727,49 @@ export default function DashboardPage() {
                   <label>
                     <input
                       type="checkbox"
-                      checked={
-                        manualAllowAiImages
-                        && manualStoryRenderingMode === "ai_full_creative"
-                      }
-                      onChange={(event) => setManualStoryRenderingMode(
-                        event.target.checked ? "ai_full_creative" : "system",
-                      )}
+                      checked={manualAllowAiImages && manualAllowAiStoryImages}
+                      onChange={(event) => {
+                        setManualAllowAiStoryImages(event.target.checked);
+                        if (!event.target.checked) {
+                          setManualStoryVisualMode("ai_enhance");
+                        }
+                      }}
                       disabled={manualRunning || !manualAllowAiImages}
                     />
                     <span>
-                      <strong>AI Full Creative</strong>
+                      <strong>Allow AI modify Story image</strong>
                       <small>
-                        AI generates only the premium background photograph. ChatGPT then returns a structured design JSON for typography, divider, heart, CTA, icon and handle placement, and our renderer draws everything exactly with real fonts.
+                        Off uses Smart real media: the selected real Media Library photo is kept unchanged, Story copy/layout is planned cheaply, placement is deterministic, and no image-model or Visual Critic call is used.
                       </small>
                     </span>
                   </label>
-                  {manualStoryRenderingMode === "ai_full_creative" ? (
-                    <p>
-                      Uses the transformed/source-grounded Story as the visual reference, keeps the product recognizable, generates a text-free premium background, then executes the ChatGPT design plan deterministically. Visual Critic still reviews the finished Story and can trigger a revision.
-                    </p>
-                  ) : (
-                    <p>
-                      System Render keeps the current deterministic Story overlay renderer for maximum text reliability.
-                    </p>
-                  )}
+
+                  {manualAllowAiImages && manualAllowAiStoryImages ? (
+                    <div className="story-overlay-options">
+                      {([
+                        ["ai_enhance", "AI Enhance"],
+                        ["ai_full_creative", "AI Full Creative"],
+                      ] as Array<[StoryVisualMode, string]>).map(([value, label]) => (
+                        <button
+                          type="button"
+                          key={value}
+                          className={manualStoryVisualMode === value ? "is-active" : ""}
+                          onClick={() => setManualStoryVisualMode(value)}
+                          disabled={manualRunning}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <p>
+                    {!manualAllowAiImages || !manualAllowAiStoryImages
+                      ? "Smart real media: zero Story image-generation/edit calls. The real source is cropped locally and the overlay is rendered locally."
+                      : manualStoryVisualMode === "ai_full_creative"
+                        ? "AI Full Creative: one final AI composition from the untouched real source, then at most one AI Visual Critic revision."
+                        : "AI Enhance: keep a good real source untouched; use one AI image edit only when source size, orientation or image-analysis confidence says enhancement is needed."}
+                  </p>
                 </div>
               ) : null}
 
@@ -2815,7 +2928,9 @@ export default function DashboardPage() {
                       {run.content_type === "story" ? (
                         <>
                           <span>
-                            Render <strong>{(run.story_rendering_mode || "system").replaceAll("_", " ")}</strong>
+                            Story visual <strong>
+                              {(run.story_visual_mode || "smart_real_media").replaceAll("_", " ")}
+                            </strong>
                           </span>
                           <span>
                             Overlay <strong>{run.manual_content.overlay_template?.replaceAll("_", " ") || run.story_overlay_mode || "auto"}</strong>
@@ -2880,8 +2995,7 @@ export default function DashboardPage() {
             </div>
             <div className="draft-heading-actions">
               <span className="shadow-badge">Draft only · publishing locked</span>
-              <label className="draft-count-control">
-                <span>Drafts</span>
+              <label className="draft-count-control">                <span>Drafts</span>
                 <input
                   type="number"
                   min={1}
@@ -3880,8 +3994,7 @@ export default function DashboardPage() {
             <div><span>Signals</span><strong>{conversationState?.stats.signals ?? 0}</strong></div>
             <div><span>Comments</span><strong>{conversationState?.stats.comments ?? 0}</strong></div>
             <div><span>DMs</span><strong>{conversationState?.stats.dms ?? 0}</strong></div>
-            <div><span>Questions</span><strong>{conversationState?.stats.questions ?? 0}</strong></div>
-            <div><span>Ready to contact</span><strong>{conversationState?.stats.ready_to_contact ?? 0}</strong></div>
+            <div><span>Questions</span><strong>{conversationState?.stats.questions ?? 0}</strong></div>            <div><span>Ready to contact</span><strong>{conversationState?.stats.ready_to_contact ?? 0}</strong></div>
           </div>
 
           {(conversationState?.top_intents.length ?? 0) > 0 ? (
