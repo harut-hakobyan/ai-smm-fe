@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -35,6 +35,14 @@ const AGENT_STAGES = [
   ["Approval Gate", "approval_gate"],
   ["Publisher", "publisher"],
 ] as const;
+
+const STORY_OVERLAY_MODES: Array<[StoryOverlayMode, string, string]> = [
+  ["auto", "Auto", "AI chooses the best low-clutter overlay for the approved Story."],
+  ["poll", "Poll", "Visual poll-style card + CTA. This is not a native clickable Instagram sticker."],
+  ["cta", "CTA", "Strong hook, support line, CTA bar and handle."],
+  ["minimal", "Minimal", "Premium low-text layout with a lighter visual treatment."],
+  ["none", "None", "Use the transformed Story image without baked-in text overlays."],
+];
 
 const MANUAL_CONTENT_FORMATS: Array<[ManualContentType, string, string]> = [
   ["photo", "Photo", "Single Instagram feed image"],
@@ -128,6 +136,7 @@ export default function DashboardPage() {
   const [manualAudience, setManualAudience] = useState("");
   const [manualFunnelStage, setManualFunnelStage] = useState("consideration");
   const [manualCta, setManualCta] = useState("");
+  const [manualStoryOverlayMode, setManualStoryOverlayMode] = useState<StoryOverlayMode>("auto");
   const [manualAutopilotLike, setManualAutopilotLike] = useState(true);
   const [manualUseDirector, setManualUseDirector] = useState(true);
   const [manualAction, setManualAction] = useState<"draft" | "approval" | "schedule">("approval");
@@ -772,6 +781,7 @@ export default function DashboardPage() {
         target_audience: manualAudience.trim() || null,
         funnel_stage: manualFunnelStage,
         cta: manualCta.trim() || null,
+        story_overlay_mode: manualContentType === "story" ? manualStoryOverlayMode : "none",
         generation_mode: manualAutopilotLike ? "autopilot_like" : "quick",
         use_latest_director_context: manualAutopilotLike && manualUseDirector,
         post_generation_action: manualAction,
@@ -2420,6 +2430,40 @@ export default function DashboardPage() {
                 />
               </label>
 
+              {manualContentType === "story" ? (
+                <div className="story-overlay-control manual-create-wide">
+                  <div className="story-overlay-heading">
+                    <div>
+                      <span>Story overlay</span>
+                      <strong>
+                        {STORY_OVERLAY_MODES.find(([value]) => value === manualStoryOverlayMode)?.[1]}
+                      </strong>
+                    </div>
+                    <small>
+                      {STORY_OVERLAY_MODES.find(([value]) => value === manualStoryOverlayMode)?.[2]}
+                    </small>
+                  </div>
+                  <div className="story-overlay-options">
+                    {STORY_OVERLAY_MODES.map(([value, label]) => (
+                      <button
+                        type="button"
+                        key={value}
+                        className={manualStoryOverlayMode === value ? "is-active" : ""}
+                        onClick={() => setManualStoryOverlayMode(value)}
+                        disabled={manualRunning}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {manualStoryOverlayMode === "poll" ? (
+                    <p>
+                      Poll mode creates the visual card inside the Story image. It does not create a native Instagram poll sticker.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="manual-create-switches manual-create-wide">
                 <label>
                   <input
@@ -2538,6 +2582,11 @@ export default function DashboardPage() {
                   {run.manual_content ? (
                     <div className="manual-run-result">
                       <span>Result <strong>{run.manual_content.status.replaceAll("_", " ")}</strong></span>
+                      {run.content_type === "story" ? (
+                        <span>
+                          Overlay <strong>{run.manual_content.overlay_template?.replaceAll("_", " ") || run.story_overlay_mode || "auto"}</strong>
+                        </span>
+                      ) : null}
                       {run.manual_content.approval_status ? (
                         <span>Approval <strong>{run.manual_content.approval_status}</strong></span>
                       ) : null}
