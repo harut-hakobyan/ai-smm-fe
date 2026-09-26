@@ -184,7 +184,7 @@ export type DirectorRecommendation = {
   target_audience: string;
   funnel_stage: string;
   content_pillar: string;
-  content_type: "photo" | "carousel" | "reel";
+  content_type: "photo" | "carousel" | "story" | "reel";
   language: string;
   angle: string;
   rationale: string;
@@ -199,7 +199,7 @@ export type DirectorResult = {
   schedule_guidance: {
     recommended_posts_per_week: number;
     cadence: "lighter" | "steady" | "heavier";
-    preferred_formats: Array<"photo" | "carousel" | "reel">;
+    preferred_formats: Array<"photo" | "carousel" | "story" | "reel">;
     rationale: string;
   };
   recommendations: DirectorRecommendation[];
@@ -264,7 +264,7 @@ export type ContentDraft = {
   version: number;
   status: "draft" | "approved" | "needs_revision" | "rejected";
   language: string;
-  content_type: "photo" | "carousel" | "reel";
+  content_type: "photo" | "carousel" | "story" | "reel";
   funnel_stage: string | null;
   target_audience: string | null;
   content_pillar: string | null;
@@ -330,7 +330,7 @@ export type ContentCalendarItem = {
     version: number;
     status: string;
     language: string;
-    content_type: "photo" | "carousel" | "reel";
+    content_type: "photo" | "carousel" | "story" | "reel";
     funnel_stage: string | null;
     content_pillar: string | null;
     headline: string;
@@ -401,7 +401,7 @@ export type VisualAsset = {
   version: number;
   status: "generated" | "approved" | "needs_revision" | "rejected";
   asset_type: "image" | "video";
-  purpose: "post_image" | "carousel_cover" | "carousel_slide" | "reel_cover" | "reel";
+  purpose: "post_image" | "story_image" | "carousel_cover" | "carousel_slide" | "reel_cover" | "reel";
   mime_type: string;
   width: number | null;
   height: number | null;
@@ -417,7 +417,7 @@ export type VisualAsset = {
   draft: {
     id: number;
     headline: string;
-    content_type: "photo" | "carousel" | "reel";
+    content_type: "photo" | "carousel" | "story" | "reel";
     language: string;
   } | null;
   review: VisualReview | null;
@@ -572,6 +572,7 @@ export type PublisherState = {
   instagram_username: string | null;
   publish_scope_granted: boolean;
   photo_ready: number;
+  story_ready?: number;
   reel_ready?: number;
   carousel_ready?: number;
   supported_ready?: number;
@@ -735,6 +736,7 @@ export type AutopilotCapabilities = {
   missing_autopilot_stages?: string[];
   content_generation?: {
     photo_generation_available: boolean;
+    story_generation_available: boolean;
     reel_generation_available: boolean;
     usable_reel_sources: number;
     carousel_generation_available: boolean;
