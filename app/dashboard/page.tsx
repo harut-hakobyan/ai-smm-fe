@@ -262,7 +262,7 @@ export default function DashboardPage() {
     Promise.all([
       loadDrafts().catch(() => null),
       loadCalendar().catch(() => null),
-      loadVisuals().catch(() => null),
+      loadVisualAssets().catch(() => null),
       loadApprovalQueue().catch(() => null),
       loadPublisher().catch(() => null),
     ]).catch(() => undefined);
