@@ -332,6 +332,7 @@ export type ManualContentRun = {
   story_rendering_mode?: StoryRenderingMode;
   image_generation_provider?: ImageGenerationProvider;
   image_generation_model?: string;
+  allow_ai_images: boolean;
   scheduled_for: string | null;
   manual_content: {
     status: string;
