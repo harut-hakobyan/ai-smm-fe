@@ -2709,6 +2709,13 @@ export default function DashboardPage() {
                           </span>
                         </>
                       ) : null}
+                      {run.image_generation_model ? (
+                        <span>
+                          Image model <strong>
+                            {(run.image_generation_provider || "openai") + " · " + run.image_generation_model}
+                          </strong>
+                        </span>
+                      ) : null}
                       {run.manual_content.approval_status ? (
                         <span>Approval <strong>{run.manual_content.approval_status}</strong></span>
                       ) : null}
