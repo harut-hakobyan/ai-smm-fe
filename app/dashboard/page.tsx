@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryRenderingMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryRenderingMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -50,6 +50,44 @@ const MANUAL_CONTENT_FORMATS: Array<[ManualContentType, string, string]> = [
   ["reel", "Reel", "Vertical short-form video"],
   ["story", "Image Story", "Vertical 9:16 Instagram Story image"],
   ["story_video", "Video Story", "Vertical Instagram Story from tenant-owned video"],
+];
+
+const IMAGE_GENERATION_MODELS: Array<{
+  provider: ImageGenerationProvider;
+  model: string;
+  label: string;
+  providerLabel: string;
+}> = [
+  {
+    provider: "openai",
+    model: "gpt-image-2.5-sunburst",
+    label: "GPT Image 2.5 Sunburst",
+    providerLabel: "OpenAI",
+  },
+  {
+    provider: "gemini",
+    model: "gemini-3.1-flash-image",
+    label: "Gemini 3.1 Flash Image · recommended",
+    providerLabel: "Google AI Studio",
+  },
+  {
+    provider: "gemini",
+    model: "gemini-3-pro-image",
+    label: "Gemini 3 Pro Image · highest quality",
+    providerLabel: "Google AI Studio",
+  },
+  {
+    provider: "gemini",
+    model: "gemini-3.1-flash-lite-image",
+    label: "Gemini 3.1 Flash Lite Image · fastest",
+    providerLabel: "Google AI Studio",
+  },
+  {
+    provider: "gemini",
+    model: "gemini-2.5-flash-image",
+    label: "Gemini 2.5 Flash Image",
+    providerLabel: "Google AI Studio",
+  },
 ];
 
 const DASHBOARD_NAV = [
@@ -138,6 +176,8 @@ export default function DashboardPage() {
   const [manualCta, setManualCta] = useState("");
   const [manualStoryOverlayMode, setManualStoryOverlayMode] = useState<StoryOverlayMode>("auto");
   const [manualStoryRenderingMode, setManualStoryRenderingMode] = useState<StoryRenderingMode>("system");
+  const [manualImageProvider, setManualImageProvider] = useState<ImageGenerationProvider>("openai");
+  const [manualImageModel, setManualImageModel] = useState("gpt-image-2.5-sunburst");
   const [manualAutopilotLike, setManualAutopilotLike] = useState(true);
   const [manualUseDirector, setManualUseDirector] = useState(true);
   const [manualAction, setManualAction] = useState<"draft" | "approval" | "schedule">("approval");
@@ -784,6 +824,8 @@ export default function DashboardPage() {
         cta: manualCta.trim() || null,
         story_overlay_mode: manualContentType === "story" ? manualStoryOverlayMode : "none",
         story_rendering_mode: manualContentType === "story" ? manualStoryRenderingMode : "system",
+        image_generation_provider: manualImageProvider,
+        image_generation_model: manualImageModel,
         generation_mode: manualAutopilotLike ? "autopilot_like" : "quick",
         use_latest_director_context: manualAutopilotLike && manualUseDirector,
         post_generation_action: manualAction,
@@ -2410,6 +2452,49 @@ export default function DashboardPage() {
                 </select>
               </label>
 
+              {["photo", "carousel", "story"].includes(manualContentType) ? (
+                <label className="manual-create-wide">
+                  <span>Image generation model</span>
+                  <select
+                    value={manualImageProvider + "|" + manualImageModel}
+                    onChange={(event) => {
+                      const [provider, model] = event.target.value.split("|");
+                      setManualImageProvider(provider as ImageGenerationProvider);
+                      setManualImageModel(model);
+                    }}
+                    disabled={manualRunning}
+                  >
+                    <optgroup label="OpenAI">
+                      {IMAGE_GENERATION_MODELS
+                        .filter((option) => option.provider === "openai")
+                        .map((option) => (
+                          <option
+                            key={option.provider + ":" + option.model}
+                            value={option.provider + "|" + option.model}
+                          >
+                            {option.label}
+                          </option>
+                        ))}
+                    </optgroup>
+                    <optgroup label="Google AI Studio">
+                      {IMAGE_GENERATION_MODELS
+                        .filter((option) => option.provider === "gemini")
+                        .map((option) => (
+                          <option
+                            key={option.provider + ":" + option.model}
+                            value={option.provider + "|" + option.model}
+                          >
+                            {option.label}
+                          </option>
+                        ))}
+                    </optgroup>
+                  </select>
+                  <small>
+                    Selected model is used for generated photos, carousel slides, Story source-image transformations, and AI Full Creative background generation.
+                  </small>
+                </label>
+              ) : null}
+
               <label className="manual-create-wide">
                 <span>Target audience · optional</span>
                 <input
@@ -2623,6 +2708,13 @@ export default function DashboardPage() {
                             Overlay <strong>{run.manual_content.overlay_template?.replaceAll("_", " ") || run.story_overlay_mode || "auto"}</strong>
                           </span>
                         </>
+                      ) : null}
+                      {run.image_generation_model ? (
+                        <span>
+                          Image model <strong>
+                            {(run.image_generation_provider || "openai") + " · " + run.image_generation_model}
+                          </strong>
+                        </span>
                       ) : null}
                       {run.manual_content.approval_status ? (
                         <span>Approval <strong>{run.manual_content.approval_status}</strong></span>
