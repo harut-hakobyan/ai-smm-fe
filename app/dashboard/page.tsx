@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -39,6 +39,7 @@ const AGENT_STAGES = [
 const DASHBOARD_NAV = [
   ["overview", "Overview", "/dashboard"],
   ["autopilot", "Autopilot", "/dashboard/autopilot"],
+  ["create", "Create Content", "/dashboard/create"],
   ["media-library", "Media Library", "/dashboard/media-library"],
   ["knowledge", "Knowledge", "/dashboard/knowledge"],
   ["agents", "AI agents", "/dashboard/agents"],
@@ -111,6 +112,20 @@ export default function DashboardPage() {
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
   const [draftCount, setDraftCount] = useState(1);
+  const [manualRuns, setManualRuns] = useState<ManualContentRun[]>([]);
+  const [manualContentType, setManualContentType] = useState<ManualContentType>("story");
+  const [manualTopic, setManualTopic] = useState("");
+  const [manualGoal, setManualGoal] = useState("");
+  const [manualLanguage, setManualLanguage] = useState("en");
+  const [manualAudience, setManualAudience] = useState("");
+  const [manualFunnelStage, setManualFunnelStage] = useState("consideration");
+  const [manualCta, setManualCta] = useState("");
+  const [manualAutopilotLike, setManualAutopilotLike] = useState(true);
+  const [manualUseDirector, setManualUseDirector] = useState(true);
+  const [manualAction, setManualAction] = useState<"draft" | "approval" | "schedule">("approval");
+  const [manualScheduledFor, setManualScheduledFor] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualMessage, setManualMessage] = useState("");
   const [planningCalendar, setPlanningCalendar] = useState(false);
   const [generatingVisuals, setGeneratingVisuals] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
