@@ -315,6 +315,7 @@ export type ContentDraftState = {
 
 export type ManualContentType = "photo" | "carousel" | "story" | "story_video" | "reel";
 export type StoryOverlayMode = "auto" | "poll" | "cta" | "minimal" | "none";
+export type StoryRenderingMode = "system" | "ai_full_creative";
 
 export type ManualContentRun = {
   id: number;
@@ -327,6 +328,7 @@ export type ManualContentRun = {
   use_latest_director_context: boolean;
   post_generation_action: "draft" | "approval" | "schedule";
   story_overlay_mode?: StoryOverlayMode;
+  story_rendering_mode?: StoryRenderingMode;
   scheduled_for: string | null;
   manual_content: {
     status: string;
@@ -339,6 +341,8 @@ export type ManualContentRun = {
     visual_asset_id?: number;
     visual_purpose?: string;
     story_overlay_mode?: StoryOverlayMode;
+    story_rendering_mode?: StoryRenderingMode;
+    final_render_provider?: "local_renderer" | "openai_image" | string;
     overlay_rendered?: boolean;
     overlay_template?: "headline_cta" | "poll_cta" | "minimal_premium" | "none" | null;
     approval_status?: string;

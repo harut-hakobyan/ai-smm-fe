@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryRenderingMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -137,6 +137,7 @@ export default function DashboardPage() {
   const [manualFunnelStage, setManualFunnelStage] = useState("consideration");
   const [manualCta, setManualCta] = useState("");
   const [manualStoryOverlayMode, setManualStoryOverlayMode] = useState<StoryOverlayMode>("auto");
+  const [manualStoryRenderingMode, setManualStoryRenderingMode] = useState<StoryRenderingMode>("system");
   const [manualAutopilotLike, setManualAutopilotLike] = useState(true);
   const [manualUseDirector, setManualUseDirector] = useState(true);
   const [manualAction, setManualAction] = useState<"draft" | "approval" | "schedule">("approval");
@@ -782,6 +783,7 @@ export default function DashboardPage() {
         funnel_stage: manualFunnelStage,
         cta: manualCta.trim() || null,
         story_overlay_mode: manualContentType === "story" ? manualStoryOverlayMode : "none",
+        story_rendering_mode: manualContentType === "story" ? manualStoryRenderingMode : "system",
         generation_mode: manualAutopilotLike ? "autopilot_like" : "quick",
         use_latest_director_context: manualAutopilotLike && manualUseDirector,
         post_generation_action: manualAction,
@@ -2431,6 +2433,36 @@ export default function DashboardPage() {
               </label>
 
               {manualContentType === "story" ? (
+                <div className="story-ai-render-control manual-create-wide">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={manualStoryRenderingMode === "ai_full_creative"}
+                      onChange={(event) => setManualStoryRenderingMode(
+                        event.target.checked ? "ai_full_creative" : "system",
+                      )}
+                      disabled={manualRunning}
+                    />
+                    <span>
+                      <strong>AI Full Creative</strong>
+                      <small>
+                        ChatGPT image generation creates the final Story design, including typography, CTA, decorative details and layout. The local GD/FFmpeg overlay renderer is skipped.
+                      </small>
+                    </span>
+                  </label>
+                  {manualStoryRenderingMode === "ai_full_creative" ? (
+                    <p>
+                      Uses the transformed/source-grounded Story as the visual reference, keeps the product recognizable, and asks the image model to produce the finished premium creative. Visual Critic still reviews the final image and can trigger an AI revision.
+                    </p>
+                  ) : (
+                    <p>
+                      System Render keeps the current deterministic Story overlay renderer for maximum text reliability.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+
+              {manualContentType === "story" ? (
                 <div className="story-overlay-control manual-create-wide">
                   <div className="story-overlay-heading">
                     <div>
@@ -2583,9 +2615,14 @@ export default function DashboardPage() {
                     <div className="manual-run-result">
                       <span>Result <strong>{run.manual_content.status.replaceAll("_", " ")}</strong></span>
                       {run.content_type === "story" ? (
-                        <span>
-                          Overlay <strong>{run.manual_content.overlay_template?.replaceAll("_", " ") || run.story_overlay_mode || "auto"}</strong>
-                        </span>
+                        <>
+                          <span>
+                            Render <strong>{(run.story_rendering_mode || "system").replaceAll("_", " ")}</strong>
+                          </span>
+                          <span>
+                            Overlay <strong>{run.manual_content.overlay_template?.replaceAll("_", " ") || run.story_overlay_mode || "auto"}</strong>
+                          </span>
+                        </>
                       ) : null}
                       {run.manual_content.approval_status ? (
                         <span>Approval <strong>{run.manual_content.approval_status}</strong></span>
