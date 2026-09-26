@@ -531,6 +531,7 @@ export type ApprovalQueueVisual = {
   version: number;
   status: string;
   purpose: string;
+  slide_index: number | null;
   width: number | null;
   height: number | null;
   review_score: number | null;
