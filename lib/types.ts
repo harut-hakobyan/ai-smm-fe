@@ -314,6 +314,7 @@ export type ContentDraftState = {
 };
 
 export type ManualContentType = "photo" | "carousel" | "story" | "story_video" | "reel";
+export type StoryOverlayMode = "auto" | "poll" | "cta" | "minimal" | "none";
 
 export type ManualContentRun = {
   id: number;
@@ -325,6 +326,7 @@ export type ManualContentRun = {
   generation_mode: "quick" | "autopilot_like";
   use_latest_director_context: boolean;
   post_generation_action: "draft" | "approval" | "schedule";
+  story_overlay_mode?: StoryOverlayMode;
   scheduled_for: string | null;
   manual_content: {
     status: string;
@@ -336,6 +338,9 @@ export type ManualContentRun = {
     visual_generation_run_id?: number;
     visual_asset_id?: number;
     visual_purpose?: string;
+    story_overlay_mode?: StoryOverlayMode;
+    overlay_rendered?: boolean;
+    overlay_template?: "headline_cta" | "poll_cta" | "minimal_premium" | "none" | null;
     approval_status?: string;
     post_generation_action?: "draft" | "approval" | "schedule";
     planned_for?: string;
