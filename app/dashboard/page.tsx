@@ -2877,6 +2877,7 @@ export default function DashboardPage() {
 
           <div className="publisher-counts">
             <span>Ready photos <strong>{publisherState?.photo_ready ?? 0}</strong></span>
+            <span>Ready Stories <strong>{publisherState?.story_ready ?? 0}</strong></span>
             <span>Due now <strong>{publisherState?.due_now ?? 0}</strong></span>
             <span>Unsupported ready items <strong>{publisherState?.unsupported_ready ?? 0}</strong></span>
             <span>Supported now <strong>{publisherState?.supported_content_types.join(", ") || "photo"}</strong></span>
@@ -2888,7 +2889,7 @@ export default function DashboardPage() {
                 <div className="publication-main">
                   <div>
                     <span>Publication #{publication.id}</span>
-                    <h3>{publication.draft?.headline || "Instagram photo"}</h3>
+                    <h3>{publication.draft?.headline || "Instagram content"}</h3>
                   </div>
                   <span className={`publication-status publication-status-${publication.status}`}>
                     {publication.status.replaceAll("_", " ")}
@@ -2938,8 +2939,8 @@ export default function DashboardPage() {
               <div className="empty-publisher-state">
                 <strong>No publication attempts yet</strong>
                 <p>
-                  Once an approved photo reaches its scheduled time and both switches are enabled, the scheduler
-                  creates one idempotent publication and sends it through Instagram&apos;s container flow.
+                  Once approved Instagram content reaches its scheduled time and both switches are enabled, the scheduler
+                  creates one idempotent publication and sends it through the correct Instagram container flow.
                 </p>
               </div>
             ) : null}
