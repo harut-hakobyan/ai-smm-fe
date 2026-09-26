@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -36,9 +36,18 @@ const AGENT_STAGES = [
   ["Publisher", "publisher"],
 ] as const;
 
+const MANUAL_CONTENT_FORMATS: Array<[ManualContentType, string, string]> = [
+  ["photo", "Photo", "Single Instagram feed image"],
+  ["carousel", "Carousel", "Four-slide coordinated carousel"],
+  ["reel", "Reel", "Vertical short-form video"],
+  ["story", "Image Story", "Vertical 9:16 Instagram Story image"],
+  ["story_video", "Video Story", "Vertical Instagram Story from tenant-owned video"],
+];
+
 const DASHBOARD_NAV = [
   ["overview", "Overview", "/dashboard"],
   ["autopilot", "Autopilot", "/dashboard/autopilot"],
+  ["create", "Create Content", "/dashboard/create"],
   ["media-library", "Media Library", "/dashboard/media-library"],
   ["knowledge", "Knowledge", "/dashboard/knowledge"],
   ["agents", "AI agents", "/dashboard/agents"],
@@ -111,6 +120,20 @@ export default function DashboardPage() {
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
   const [draftCount, setDraftCount] = useState(1);
+  const [manualRuns, setManualRuns] = useState<ManualContentRun[]>([]);
+  const [manualContentType, setManualContentType] = useState<ManualContentType>("story");
+  const [manualTopic, setManualTopic] = useState("");
+  const [manualGoal, setManualGoal] = useState("");
+  const [manualLanguage, setManualLanguage] = useState("en");
+  const [manualAudience, setManualAudience] = useState("");
+  const [manualFunnelStage, setManualFunnelStage] = useState("consideration");
+  const [manualCta, setManualCta] = useState("");
+  const [manualAutopilotLike, setManualAutopilotLike] = useState(true);
+  const [manualUseDirector, setManualUseDirector] = useState(true);
+  const [manualAction, setManualAction] = useState<"draft" | "approval" | "schedule">("approval");
+  const [manualScheduledFor, setManualScheduledFor] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualMessage, setManualMessage] = useState("");
   const [planningCalendar, setPlanningCalendar] = useState(false);
   const [generatingVisuals, setGeneratingVisuals] = useState(false);
   const [connectingInstagram, setConnectingInstagram] = useState(false);
@@ -197,6 +220,53 @@ export default function DashboardPage() {
 
     return () => window.clearInterval(timer);
   }, [selectedSlug, autopilotStatus?.latest_run?.status]);
+
+  useEffect(() => {
+    if (!selectedSlug) {
+      setManualRuns([]);
+      return;
+    }
+
+    loadManualRuns().catch((caught) => setError(errorMessage(caught)));
+  }, [selectedSlug]);
+
+  useEffect(() => {
+    const latest = manualRuns[0];
+
+    if (!selectedSlug || !latest || !["queued", "running"].includes(latest.status)) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadManualRuns().catch((caught) => setError(errorMessage(caught)));
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, manualRuns[0]?.id, manualRuns[0]?.status]);
+
+  useEffect(() => {
+    const latest = manualRuns[0];
+
+    if (!latest || !["completed", "failed"].includes(latest.status)) {
+      return;
+    }
+
+    if (latest.status === "failed") {
+      setManualMessage(latest.error || "Manual content creation failed.");
+      return;
+    }
+
+    const resultStatus = latest.manual_content?.status?.replaceAll("_", " ") || "completed";
+    setManualMessage(`Manual content ${resultStatus}.`);
+
+    Promise.all([
+      loadDrafts().catch(() => null),
+      loadCalendar().catch(() => null),
+      loadVisualAssets().catch(() => null),
+      loadApprovalQueue().catch(() => null),
+      loadPublisher().catch(() => null),
+    ]).catch(() => undefined);
+  }, [manualRuns[0]?.id, manualRuns[0]?.status]);
 
   const selected = useMemo(
     () => me?.tenants.find((tenant) => tenant.slug === selectedSlug) ?? null,
@@ -672,6 +742,59 @@ export default function DashboardPage() {
       setError(errorMessage(caught));
     } finally {
       setRunningDirector(false);
+    }
+  }
+
+  async function loadManualRuns(): Promise<ManualContentRun[]> {
+    if (!selectedSlug) return [];
+
+    const { data } = await api.get<{ data: ManualContentRun[] }>(
+      `/api/v1/tenants/${selectedSlug}/manual-content`,
+    );
+
+    setManualRuns(data.data);
+    return data.data;
+  }
+
+  async function createManualContent() {
+    if (!selectedSlug || !manualTopic.trim()) return;
+
+    setManualBusy(true);
+    setManualMessage("");
+    setError("");
+
+    try {
+      const payload: Record<string, unknown> = {
+        content_type: manualContentType,
+        topic: manualTopic.trim(),
+        goal: manualGoal.trim() || null,
+        language: manualLanguage.trim() || "en",
+        target_audience: manualAudience.trim() || null,
+        funnel_stage: manualFunnelStage,
+        cta: manualCta.trim() || null,
+        generation_mode: manualAutopilotLike ? "autopilot_like" : "quick",
+        use_latest_director_context: manualAutopilotLike && manualUseDirector,
+        post_generation_action: manualAction,
+      };
+
+      if (manualAction === "schedule" && manualScheduledFor) {
+        payload.scheduled_for = manualScheduledFor;
+      }
+
+      const { data } = await api.post<{ data: ManualContentRun }>(
+        `/api/v1/tenants/${selectedSlug}/manual-content`,
+        payload,
+      );
+
+      setManualRuns((current) => [
+        data.data,
+        ...current.filter((run) => run.id !== data.data.id),
+      ]);
+      setManualMessage("Manual Creator queued. Creator, Critic and visual quality checks are running.");
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setManualBusy(false);
     }
   }
 
@@ -1160,6 +1283,10 @@ export default function DashboardPage() {
     selected?.businessProfile ??
     selected?.business_profile;
   const settings = details?.settings;
+  const latestManualRun = manualRuns[0] ?? null;
+  const manualRunning = ["queued", "running"].includes(latestManualRun?.status ?? "");
+  const canVideoStory =
+    autopilotStatus?.capabilities.content_generation?.story_video_generation_available === true;
 
   return (
     <main className={`dashboard-shell dashboard-page-${activeSection}`}>
@@ -2173,6 +2300,274 @@ export default function DashboardPage() {
               </div>
             ) : null}
           </article>
+        </section>
+
+        <section className={`manual-create-panel ${activeSection === "create" ? "" : "dashboard-section-hidden"}`} id="create">
+          <div className="manual-create-heading">
+            <div>
+              <p className="eyebrow">MANUAL CREATE · AUTOPILOT QUALITY</p>
+              <h2>Create Instagram content</h2>
+              <p className="panel-copy">
+                Choose the format and idea yourself. The same tenant-aware Creator, Critic, visual/video generator
+                and quality gates used by Autopilot will build the final creative.
+              </p>
+            </div>
+            <span className="manual-quality-badge">Same AI quality pipeline</span>
+          </div>
+
+          <div className="manual-create-layout">
+            <div className="manual-create-form">
+              <label>
+                <span>Format</span>
+                <select
+                  value={manualContentType}
+                  onChange={(event) => setManualContentType(event.target.value as ManualContentType)}
+                  disabled={manualRunning}
+                >
+                  {MANUAL_CONTENT_FORMATS.map(([value, label]) => (
+                    <option
+                      value={value}
+                      key={value}
+                      disabled={value === "story_video" && !canVideoStory}
+                    >
+                      {label}{value === "story_video" && !canVideoStory ? " · upload analyzed video first" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="manual-format-note">
+                <strong>{MANUAL_CONTENT_FORMATS.find(([value]) => value === manualContentType)?.[1]}</strong>
+                <span>{MANUAL_CONTENT_FORMATS.find(([value]) => value === manualContentType)?.[2]}</span>
+                {manualContentType === "story_video" ? (
+                  <small>
+                    {canVideoStory
+                      ? "Usable tenant video is available. AI will select and edit suitable source footage."
+                      : "Upload a video in Media Library and wait for AI analysis before creating a Video Story."}
+                  </small>
+                ) : null}
+              </div>
+
+              <label className="manual-create-wide">
+                <span>Topic / idea *</span>
+                <textarea
+                  value={manualTopic}
+                  onChange={(event) => setManualTopic(event.target.value)}
+                  placeholder="Example: Show our newest bouquet as an elegant gift idea without inventing a price or promotion."
+                  maxLength={1000}
+                  rows={4}
+                  disabled={manualRunning}
+                />
+              </label>
+
+              <label className="manual-create-wide">
+                <span>Goal</span>
+                <textarea
+                  value={manualGoal}
+                  onChange={(event) => setManualGoal(event.target.value)}
+                  placeholder="Example: Increase replies and product interest."
+                  maxLength={1000}
+                  rows={2}
+                  disabled={manualRunning}
+                />
+              </label>
+
+              <label>
+                <span>Language</span>
+                <input
+                  value={manualLanguage}
+                  onChange={(event) => setManualLanguage(event.target.value)}
+                  placeholder="en"
+                  maxLength={16}
+                  disabled={manualRunning}
+                />
+              </label>
+
+              <label>
+                <span>Funnel stage</span>
+                <select
+                  value={manualFunnelStage}
+                  onChange={(event) => setManualFunnelStage(event.target.value)}
+                  disabled={manualRunning}
+                >
+                  <option value="discovery">Discovery</option>
+                  <option value="consideration">Consideration</option>
+                  <option value="intent">Intent</option>
+                  <option value="trust">Trust</option>
+                  <option value="retention">Retention</option>
+                </select>
+              </label>
+
+              <label className="manual-create-wide">
+                <span>Target audience · optional</span>
+                <input
+                  value={manualAudience}
+                  onChange={(event) => setManualAudience(event.target.value)}
+                  placeholder="Example: People choosing a thoughtful flower gift"
+                  maxLength={500}
+                  disabled={manualRunning}
+                />
+              </label>
+
+              <label className="manual-create-wide">
+                <span>CTA direction · optional</span>
+                <input
+                  value={manualCta}
+                  onChange={(event) => setManualCta(event.target.value)}
+                  placeholder="Example: Send us a message"
+                  maxLength={400}
+                  disabled={manualRunning}
+                />
+              </label>
+
+              <div className="manual-create-switches manual-create-wide">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={manualAutopilotLike}
+                    onChange={(event) => {
+                      setManualAutopilotLike(event.target.checked);
+                      if (!event.target.checked) setManualUseDirector(false);
+                    }}
+                    disabled={manualRunning}
+                  />
+                  <span>
+                    <strong>Generate like Autopilot</strong>
+                    <small>Uses the same intelligence, fatigue avoidance and tenant context.</small>
+                  </span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={manualUseDirector}
+                    onChange={(event) => setManualUseDirector(event.target.checked)}
+                    disabled={manualRunning || !manualAutopilotLike}
+                  />
+                  <span>
+                    <strong>Use latest Director strategy</strong>
+                    <small>Keep this manual request aligned with the latest strategic priorities.</small>
+                  </span>
+                </label>
+              </div>
+
+              <div className="manual-create-action manual-create-wide">
+                <span>After generation</span>
+                <div>
+                  {([
+                    ["draft", "Draft only"],
+                    ["approval", "Send to approval"],
+                    ["schedule", "Schedule"],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      type="button"
+                      className={manualAction === value ? "is-active" : ""}
+                      onClick={() => setManualAction(value)}
+                      disabled={manualRunning}
+                      key={value}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {manualAction === "schedule" ? (
+                <label className="manual-create-wide">
+                  <span>Schedule time · {details?.timezone || selected?.timezone}</span>
+                  <input
+                    type="datetime-local"
+                    value={manualScheduledFor}
+                    onChange={(event) => setManualScheduledFor(event.target.value)}
+                    disabled={manualRunning}
+                  />
+                  <small>
+                    In auto-publish mode the item can be auto-approved. Otherwise it is scheduled and waits for approval.
+                  </small>
+                </label>
+              ) : null}
+
+              <button
+                className="manual-create-submit manual-create-wide"
+                onClick={() => void createManualContent()}
+                disabled={
+                  manualBusy ||
+                  manualRunning ||
+                  !manualTopic.trim() ||
+                  (manualContentType === "story_video" && !canVideoStory) ||
+                  (manualAction === "schedule" && !manualScheduledFor) ||
+                  director?.latest_run?.status !== "completed"
+                }
+              >
+                {manualBusy || manualRunning
+                  ? "Creating content…"
+                  : `Create ${MANUAL_CONTENT_FORMATS.find(([value]) => value === manualContentType)?.[1] || "content"}`}
+              </button>
+
+              {director?.latest_run?.status !== "completed" ? (
+                <p className="manual-create-warning">
+                  Run the SMM Director successfully at least once before Manual Create so the standard tenant context is available.
+                </p>
+              ) : null}
+
+              {manualMessage ? <p className="manual-create-message">{manualMessage}</p> : null}
+            </div>
+
+            <aside className="manual-create-history">
+              <div className="manual-history-heading">
+                <div>
+                  <span>Recent manual creations</span>
+                  <strong>{manualRuns.length}</strong>
+                </div>
+                <button onClick={() => void loadManualRuns()} disabled={!selectedSlug}>Refresh</button>
+              </div>
+
+              {manualRuns.length ? manualRuns.slice(0, 6).map((run) => (
+                <article className="manual-run-card" key={run.id}>
+                  <div className="manual-run-head">
+                    <div>
+                      <span>{run.content_type?.replaceAll("_", " ") || "content"} · {run.language?.toUpperCase()}</span>
+                      <strong>{run.topic || run.draft?.headline || `Manual run #${run.id}`}</strong>
+                    </div>
+                    <em className={`manual-run-status manual-run-status-${run.status}`}>
+                      {run.status}
+                    </em>
+                  </div>
+
+                  {run.draft?.headline ? <p>{run.draft.headline}</p> : null}
+
+                  {run.manual_content ? (
+                    <div className="manual-run-result">
+                      <span>Result <strong>{run.manual_content.status.replaceAll("_", " ")}</strong></span>
+                      {run.manual_content.approval_status ? (
+                        <span>Approval <strong>{run.manual_content.approval_status}</strong></span>
+                      ) : null}
+                      {run.manual_content.planned_for ? (
+                        <span>
+                          Planned <strong>{new Date(run.manual_content.planned_for).toLocaleString()}</strong>
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {run.error ? <p className="inline-error">{run.error}</p> : null}
+
+                  {run.manual_content?.calendar_item_id ? (
+                    <div className="manual-run-links">
+                      <Link href="/dashboard/visuals">Visual</Link>
+                      <Link href="/dashboard/approval">Approval</Link>
+                      <Link href="/dashboard/calendar">Calendar</Link>
+                      <Link href="/dashboard/publisher">Publisher</Link>
+                    </div>
+                  ) : null}
+                </article>
+              )) : (
+                <div className="manual-create-empty">
+                  <strong>No manual content yet</strong>
+                  <p>Create your first manual Story, Reel, photo or carousel with the same AI quality gates as Autopilot.</p>
+                </div>
+              )}
+            </aside>
+          </div>
         </section>
 
         <section className={`content-draft-panel ${activeSection === "content" ? "" : "dashboard-section-hidden"}`} id="content">

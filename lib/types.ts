@@ -313,6 +313,47 @@ export type ContentDraftState = {
   }>;
 };
 
+export type ManualContentType = "photo" | "carousel" | "story" | "story_video" | "reel";
+
+export type ManualContentRun = {
+  id: number;
+  status: "queued" | "running" | "completed" | "failed";
+  content_type: ManualContentType | null;
+  topic: string | null;
+  goal: string | null;
+  language: string | null;
+  generation_mode: "quick" | "autopilot_like";
+  use_latest_director_context: boolean;
+  post_generation_action: "draft" | "approval" | "schedule";
+  scheduled_for: string | null;
+  manual_content: {
+    status: string;
+    draft_id?: number;
+    draft_group_uuid?: string;
+    content_type?: ManualContentType;
+    calendar_plan_id?: number;
+    calendar_item_id?: number;
+    visual_generation_run_id?: number;
+    visual_asset_id?: number;
+    visual_purpose?: string;
+    approval_status?: string;
+    post_generation_action?: "draft" | "approval" | "schedule";
+    planned_for?: string;
+    automatic_publishing_allowed?: boolean;
+  } | null;
+  draft: {
+    id: number;
+    status: string;
+    headline: string;
+    content_type: ManualContentType;
+    language: string;
+  } | null;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+};
+
 
 export type ContentCalendarItem = {
   id: number;
