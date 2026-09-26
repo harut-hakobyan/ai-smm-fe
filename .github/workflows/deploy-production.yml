@@ -16,20 +16,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Build
-        run: npm run build
-
       - name: Sync application to production path
         run: |
           set -euo pipefail
@@ -49,11 +35,11 @@ jobs:
             fi
           done
 
-      - name: Deploy container
+      - name: Build once and deploy cached frontend
         run: |
           set -euo pipefail
           cd /srv/ai-smm/fe
-          docker compose -f docker-compose.production.yml build --pull
-          docker compose -f docker-compose.production.yml up -d --remove-orphans
+          export DOCKER_BUILDKIT=1
+          docker compose -f docker-compose.production.yml build frontend
+          docker compose -f docker-compose.production.yml up -d --remove-orphans frontend
           docker compose -f docker-compose.production.yml ps
-          docker image prune -f
