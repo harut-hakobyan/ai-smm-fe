@@ -162,6 +162,7 @@ export default function DashboardPage() {
   const [publisherBusy, setPublisherBusy] = useState(false);
   const [publisherRetryId, setPublisherRetryId] = useState<number | null>(null);
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
+  const [approvalPreviewVisualIds, setApprovalPreviewVisualIds] = useState<Record<number, number>>({});
   const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
@@ -3376,18 +3377,84 @@ export default function DashboardPage() {
 
                   <div className="approval-visual">
                     {item.recommended_visual ? (
-                      <>
-                        <img
-                          src={`${API_BASE_URL}${item.recommended_visual.file_url}`}
-                          alt={item.draft?.headline || "Approved visual candidate"}
-                        />
-                        <div className="approval-meta">
-                          <span>Visual v{item.recommended_visual.version}</span>
-                          {item.recommended_visual.review_score != null
-                            ? <span>Visual Critic {item.recommended_visual.review_score}/100</span>
-                            : null}
-                        </div>
-                      </>
+                      (() => {
+                        const carouselVisuals = item.draft?.content_type === "carousel"
+                          ? item.approved_visuals
+                              .filter((visual) =>
+                                visual.purpose === "carousel_cover" ||
+                                visual.purpose === "carousel_slide"
+                              )
+                              .sort((a, b) =>
+                                (a.slide_index ?? Number.MAX_SAFE_INTEGER) -
+                                (b.slide_index ?? Number.MAX_SAFE_INTEGER)
+                              )
+                              .slice(0, 4)
+                          : [];
+                        const selectedVisual = carouselVisuals.find(
+                          (visual) => visual.id === approvalPreviewVisualIds[item.id],
+                        ) ?? item.recommended_visual;
+
+                        return (
+                          <>
+                            <div className="approval-visual-main">
+                              <img
+                                src={`${API_BASE_URL}${selectedVisual.file_url}`}
+                                alt={
+                                  selectedVisual.slide_index
+                                    ? `Carousel slide ${selectedVisual.slide_index}`
+                                    : item.draft?.headline || "Approved visual candidate"
+                                }
+                              />
+                              {carouselVisuals.length === 4 ? (
+                                <span className="approval-carousel-badge">Carousel · 4 slides</span>
+                              ) : null}
+                            </div>
+
+                            {carouselVisuals.length ? (
+                              <div className="approval-carousel-thumbs" aria-label="Carousel slides">
+                                {carouselVisuals.map((visual, index) => {
+                                  const slideNumber = visual.slide_index ?? index + 1;
+                                  const isActive = selectedVisual.id === visual.id;
+
+                                  return (
+                                    <button
+                                      type="button"
+                                      className={`approval-carousel-thumb ${isActive ? "is-active" : ""}`}
+                                      onClick={() =>
+                                        setApprovalPreviewVisualIds((current) => ({
+                                          ...current,
+                                          [item.id]: visual.id,
+                                        }))
+                                      }
+                                      aria-label={`Preview carousel slide ${slideNumber}`}
+                                      aria-pressed={isActive}
+                                      key={visual.id}
+                                    >
+                                      <img
+                                        src={`${API_BASE_URL}${visual.file_url}`}
+                                        alt=""
+                                      />
+                                      <span>{slideNumber}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+
+                            <div className="approval-meta">
+                              <span>
+                                {selectedVisual.slide_index
+                                  ? `Slide ${selectedVisual.slide_index} · `
+                                  : ""}
+                                Visual v{selectedVisual.version}
+                              </span>
+                              {selectedVisual.review_score != null
+                                ? <span>Visual Critic {selectedVisual.review_score}/100</span>
+                                : null}
+                            </div>
+                          </>
+                        );
+                      })()
                     ) : (
                       <div className="approval-missing-visual">
                         No Visual-Critic-approved asset yet.
