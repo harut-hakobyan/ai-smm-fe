@@ -165,6 +165,8 @@ export default function DashboardPage() {
   const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
+  const [draftDeleteBusy, setDraftDeleteBusy] = useState<string | "all" | null>(null);
+  const [draftCleanupMessage, setDraftCleanupMessage] = useState("");
   const [draftCount, setDraftCount] = useState(1);
   const [manualRuns, setManualRuns] = useState<ManualContentRun[]>([]);
   const [manualContentType, setManualContentType] = useState<ManualContentType>("story");
@@ -896,6 +898,82 @@ export default function DashboardPage() {
       setError(errorMessage(caught));
     } finally {
       setGeneratingDrafts(false);
+    }
+  }
+
+  async function deleteDraftGroup(
+    draftGroupUuid: string,
+    headline: string,
+  ) {
+    if (!selectedSlug) return;
+
+    const confirmed = window.confirm(
+      `Remove "${headline}" from Content? Unused drafts will be permanently deleted. Drafts already used by Calendar, Visuals, Approval or Publisher will be safely archived instead.`,
+    );
+    if (!confirmed) return;
+
+    setDraftDeleteBusy(draftGroupUuid);
+    setDraftCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{
+        data: {
+          draft_group_uuid: string;
+          mode: "deleted" | "archived";
+          removed_versions: number;
+        };
+      }>(
+        `/api/v1/tenants/${selectedSlug}/content-drafts/${encodeURIComponent(draftGroupUuid)}`,
+      );
+
+      setDraftCleanupMessage(
+        data.data.mode === "archived"
+          ? "Draft removed from Content and safely archived because it is already referenced by later workflow stages."
+          : "Draft deleted permanently.",
+      );
+      await loadDrafts();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setDraftDeleteBusy(null);
+    }
+  }
+
+  async function deleteAllDrafts() {
+    if (!selectedSlug || !(draftState?.groups.length)) return;
+
+    const count = draftState.groups.length;
+    const confirmed = window.confirm(
+      `Remove all ${count} draft${count === 1 ? "" : "s"} from Content? Unused drafts will be permanently deleted. Referenced drafts will be safely archived so Calendar/Publisher history is not broken.`,
+    );
+    if (!confirmed) return;
+
+    setDraftDeleteBusy("all");
+    setDraftCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{
+        data: {
+          removed_groups: number;
+          deleted_groups: number;
+          archived_groups: number;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/content-drafts`);
+
+      const archivedText = data.data.archived_groups
+        ? ` ${data.data.archived_groups} archived because they are already referenced.`
+        : "";
+
+      setDraftCleanupMessage(
+        `Removed ${data.data.removed_groups} draft group${data.data.removed_groups === 1 ? "" : "s"}. ${data.data.deleted_groups} permanently deleted.${archivedText}`,
+      );
+      await loadDrafts();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setDraftDeleteBusy(null);
     }
   }
 
@@ -2777,6 +2855,17 @@ export default function DashboardPage() {
                 />
               </label>
               <button
+                className="draft-delete-all"
+                onClick={deleteAllDrafts}
+                disabled={
+                  generatingDrafts ||
+                  draftDeleteBusy !== null ||
+                  !(draftState?.groups.length)
+                }
+              >
+                {draftDeleteBusy === "all" ? "Removing…" : "Delete all drafts"}
+              </button>
+              <button
                 className="director-run-button"
                 onClick={generateDrafts}
                 disabled={
@@ -2819,6 +2908,10 @@ export default function DashboardPage() {
             <p className="inline-error">{draftState.latest_generation_run.error}</p>
           ) : null}
 
+          {draftCleanupMessage ? (
+            <div className="draft-cleanup-message">{draftCleanupMessage}</div>
+          ) : null}
+
           <div className="draft-grid">
             {(draftState?.groups ?? []).map((group) => {
               const draft = group.latest;
@@ -2833,9 +2926,19 @@ export default function DashboardPage() {
                       </span>
                       <h3>{draft.headline}</h3>
                     </div>
-                    <span className={`draft-status draft-status-${draft.status}`}>
-                      {draft.status.replaceAll("_", " ")}
-                    </span>
+                    <div className="draft-card-actions">
+                      <span className={`draft-status draft-status-${draft.status}`}>
+                        {draft.status.replaceAll("_", " ")}
+                      </span>
+                      <button
+                        className="draft-delete-button"
+                        onClick={() => deleteDraftGroup(group.draft_group_uuid, draft.headline)}
+                        disabled={draftDeleteBusy !== null || generatingDrafts}
+                        aria-label={`Delete draft ${draft.headline}`}
+                      >
+                        {draftDeleteBusy === group.draft_group_uuid ? "Removing…" : "Delete"}
+                      </button>
+                    </div>
                   </div>
 
                   <p className="draft-hook">{draft.hook}</p>
