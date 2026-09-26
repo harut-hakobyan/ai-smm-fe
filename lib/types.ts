@@ -24,6 +24,8 @@ export type Tenant = {
   settings?: {
     autopilot_enabled: boolean;
     publishing_enabled: boolean;
+    allow_ai_story_images: boolean;
+    story_visual_mode: StoryVisualMode;
     conversation_intelligence_enabled: boolean;
     reply_drafts_enabled: boolean;
     reply_sending_enabled: boolean;
@@ -316,6 +318,10 @@ export type ContentDraftState = {
 export type ManualContentType = "photo" | "carousel" | "story" | "story_video" | "reel";
 export type StoryOverlayMode = "auto" | "poll" | "cta" | "minimal" | "none";
 export type StoryRenderingMode = "system" | "ai_full_creative";
+export type StoryVisualMode =
+  | "smart_real_media"
+  | "ai_enhance"
+  | "ai_full_creative";
 export type ImageGenerationProvider = "openai" | "gemini";
 
 export type ManualContentRun = {
@@ -333,6 +339,8 @@ export type ManualContentRun = {
   image_generation_provider?: ImageGenerationProvider;
   image_generation_model?: string;
   allow_ai_images: boolean;
+  allow_ai_story_images: boolean;
+  story_visual_mode?: StoryVisualMode;
   scheduled_for: string | null;
   manual_content: {
     status: string;
@@ -346,6 +354,8 @@ export type ManualContentRun = {
     visual_purpose?: string;
     story_overlay_mode?: StoryOverlayMode;
     story_rendering_mode?: StoryRenderingMode;
+    allow_ai_story_images?: boolean;
+    story_visual_mode?: StoryVisualMode;
     image_generation_provider?: ImageGenerationProvider;
     image_generation_model?: string;
     final_render_provider?: "local_renderer" | "openai_image" | string;
