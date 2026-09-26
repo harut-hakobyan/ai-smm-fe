@@ -736,6 +736,7 @@ export type AutopilotCapabilities = {
   missing_autopilot_stages?: string[];
   content_generation?: {
     photo_generation_available: boolean;
+    story_generation_available: boolean;
     reel_generation_available: boolean;
     usable_reel_sources: number;
     carousel_generation_available: boolean;
