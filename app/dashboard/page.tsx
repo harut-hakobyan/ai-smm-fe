@@ -213,6 +213,53 @@ export default function DashboardPage() {
     return () => window.clearInterval(timer);
   }, [selectedSlug, autopilotStatus?.latest_run?.status]);
 
+  useEffect(() => {
+    if (!selectedSlug) {
+      setManualRuns([]);
+      return;
+    }
+
+    loadManualRuns().catch((caught) => setError(errorMessage(caught)));
+  }, [selectedSlug]);
+
+  useEffect(() => {
+    const latest = manualRuns[0];
+
+    if (!selectedSlug || !latest || !["queued", "running"].includes(latest.status)) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadManualRuns().catch((caught) => setError(errorMessage(caught)));
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, manualRuns[0]?.id, manualRuns[0]?.status]);
+
+  useEffect(() => {
+    const latest = manualRuns[0];
+
+    if (!latest || !["completed", "failed"].includes(latest.status)) {
+      return;
+    }
+
+    if (latest.status === "failed") {
+      setManualMessage(latest.error || "Manual content creation failed.");
+      return;
+    }
+
+    const resultStatus = latest.manual_content?.status?.replaceAll("_", " ") || "completed";
+    setManualMessage(`Manual content ${resultStatus}.`);
+
+    Promise.all([
+      loadDrafts().catch(() => null),
+      loadCalendar().catch(() => null),
+      loadVisuals().catch(() => null),
+      loadApprovalQueue().catch(() => null),
+      loadPublisher().catch(() => null),
+    ]).catch(() => undefined);
+  }, [manualRuns[0]?.id, manualRuns[0]?.status]);
+
   const selected = useMemo(
     () => me?.tenants.find((tenant) => tenant.slug === selectedSlug) ?? null,
     [me, selectedSlug],
@@ -687,6 +734,59 @@ export default function DashboardPage() {
       setError(errorMessage(caught));
     } finally {
       setRunningDirector(false);
+    }
+  }
+
+  async function loadManualRuns(): Promise<ManualContentRun[]> {
+    if (!selectedSlug) return [];
+
+    const { data } = await api.get<{ data: ManualContentRun[] }>(
+      `/api/v1/tenants/${selectedSlug}/manual-content`,
+    );
+
+    setManualRuns(data.data);
+    return data.data;
+  }
+
+  async function createManualContent() {
+    if (!selectedSlug || !manualTopic.trim()) return;
+
+    setManualBusy(true);
+    setManualMessage("");
+    setError("");
+
+    try {
+      const payload: Record<string, unknown> = {
+        content_type: manualContentType,
+        topic: manualTopic.trim(),
+        goal: manualGoal.trim() || null,
+        language: manualLanguage.trim() || "en",
+        target_audience: manualAudience.trim() || null,
+        funnel_stage: manualFunnelStage,
+        cta: manualCta.trim() || null,
+        generation_mode: manualAutopilotLike ? "autopilot_like" : "quick",
+        use_latest_director_context: manualAutopilotLike && manualUseDirector,
+        post_generation_action: manualAction,
+      };
+
+      if (manualAction === "schedule" && manualScheduledFor) {
+        payload.scheduled_for = manualScheduledFor;
+      }
+
+      const { data } = await api.post<{ data: ManualContentRun }>(
+        `/api/v1/tenants/${selectedSlug}/manual-content`,
+        payload,
+      );
+
+      setManualRuns((current) => [
+        data.data,
+        ...current.filter((run) => run.id !== data.data.id),
+      ]);
+      setManualMessage("Manual Creator queued. Creator, Critic and visual quality checks are running.");
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setManualBusy(false);
     }
   }
 
