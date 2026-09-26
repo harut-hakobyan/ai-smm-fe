@@ -3038,7 +3038,19 @@ export default function DashboardPage() {
                   <span>Recent manual creations</span>
                   <strong>{manualRuns.length}</strong>
                 </div>
-                <button onClick={() => void loadManualRuns()} disabled={!selectedSlug}>Refresh</button>
+                <div className="safe-cleanup-actions">
+                  <button onClick={() => void loadManualRuns()} disabled={!selectedSlug}>Refresh</button>
+                  <button
+                    className="safe-remove-button"
+                    onClick={() => void removeAllManualRuns()}
+                    disabled={
+                      manualCleanupBusy !== null ||
+                      !manualRuns.some((run) => !["queued", "running"].includes(run.status))
+                    }
+                  >
+                    {manualCleanupBusy === "all" ? "Clearing…" : "Clear history"}
+                  </button>
+                </div>
               </div>
 
               {manualRuns.length ? manualRuns.slice(0, 6).map((run) => (
@@ -3048,9 +3060,20 @@ export default function DashboardPage() {
                       <span>{run.content_type?.replaceAll("_", " ") || "content"} · {run.language?.toUpperCase()}</span>
                       <strong>{run.topic || run.draft?.headline || `Manual run #${run.id}`}</strong>
                     </div>
-                    <em className={`manual-run-status manual-run-status-${run.status}`}>
-                      {run.status}
-                    </em>
+                    <div className="safe-card-actions">
+                      <em className={`manual-run-status manual-run-status-${run.status}`}>
+                        {run.status}
+                      </em>
+                      {!["queued", "running"].includes(run.status) ? (
+                        <button
+                          className="safe-remove-button"
+                          onClick={() => void removeManualRun(run.id)}
+                          disabled={manualCleanupBusy !== null}
+                        >
+                          {manualCleanupBusy === run.id ? "Removing…" : "Remove"}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
 
                   {run.draft?.headline ? <p>{run.draft.headline}</p> : null}
@@ -3309,6 +3332,16 @@ export default function DashboardPage() {
             <div className="calendar-actions">
               <span className="shadow-badge">Suggested only · not scheduled on Instagram</span>
               <button
+                className="safe-remove-button"
+                onClick={() => void removeAllCalendarItems()}
+                disabled={
+                  calendarCleanupBusy !== null ||
+                  !(calendarState?.active_plan?.items.length)
+                }
+              >
+                {calendarCleanupBusy === "all" ? "Clearing…" : "Clear Calendar"}
+              </button>
+              <button
                 className="director-run-button"
                 onClick={planCalendar}
                 disabled={
@@ -3320,6 +3353,10 @@ export default function DashboardPage() {
               </button>
             </div>
           </div>
+
+          {calendarCleanupMessage ? (
+            <div className="safe-cleanup-message">{calendarCleanupMessage}</div>
+          ) : null}
 
           {calendarState?.active_plan ? (
             <>
@@ -3394,6 +3431,13 @@ export default function DashboardPage() {
                       )}
 
                       <p className="calendar-slot-rationale">{item.rationale}</p>
+                      <button
+                        className="safe-remove-button"
+                        onClick={() => void removeCalendarItem(item.id)}
+                        disabled={calendarCleanupBusy !== null}
+                      >
+                        {calendarCleanupBusy === item.id ? "Removing…" : "Remove from Calendar"}
+                      </button>
                     </div>
                   </article>
                   );
@@ -3440,6 +3484,13 @@ export default function DashboardPage() {
             </div>
             <div className="visual-actions">
               <span className="shadow-badge">Private draft assets · publishing locked</span>
+              <button
+                className="safe-remove-button"
+                onClick={() => void removeAllVisuals()}
+                disabled={visualCleanupBusy !== null || !(visualState?.groups.length)}
+              >
+                {visualCleanupBusy === "all" ? "Clearing…" : "Clear Visuals"}
+              </button>
               <button
                 className="director-run-button"
                 onClick={generateVisuals}
@@ -3492,6 +3543,10 @@ export default function DashboardPage() {
 
           {visualState?.latest_generation_run?.error ? (
             <p className="inline-error">{visualState.latest_generation_run.error}</p>
+          ) : null}
+
+          {visualCleanupMessage ? (
+            <div className="safe-cleanup-message">{visualCleanupMessage}</div>
           ) : null}
 
           <div className="visual-grid">
@@ -3562,6 +3617,14 @@ export default function DashboardPage() {
                       </div>
                     ) : null}
 
+                    <button
+                      className="safe-remove-button safe-remove-wide"
+                      onClick={() => void removeVisualGroup(group.asset_group_uuid)}
+                      disabled={visualCleanupBusy !== null}
+                    >
+                      {visualCleanupBusy === group.asset_group_uuid ? "Removing…" : "Remove visual"}
+                    </button>
+
                     <details className="version-history">
                       <summary>
                         Visual history · {group.versions.length} version{group.versions.length === 1 ? "" : "s"}
@@ -3605,12 +3668,25 @@ export default function DashboardPage() {
                 Later AI revisions cannot silently replace what you approved.
               </p>
             </div>
-            <span className="publisher-lock-badge">
-              {publisherState?.publishing_active
-                ? "Publisher armed · scheduled photo publishing"
-                : "Publisher gated · no Instagram publishing"}
-            </span>
+            <div className="safe-heading-actions">
+              <button
+                className="safe-remove-button"
+                onClick={() => void removeAllApprovalItems()}
+                disabled={approvalCleanupBusy !== null || !(approvalState?.items.length)}
+              >
+                {approvalCleanupBusy === "all" ? "Clearing…" : "Clear Approval"}
+              </button>
+              <span className="publisher-lock-badge">
+                {publisherState?.publishing_active
+                  ? "Publisher armed · scheduled publishing"
+                  : "Publisher gated · no Instagram publishing"}
+              </span>
+            </div>
           </div>
+
+          {approvalCleanupMessage ? (
+            <div className="safe-cleanup-message">{approvalCleanupMessage}</div>
+          ) : null}
 
           <div className="approval-stats">
             <div><span>Total</span><strong>{approvalState?.stats.total ?? 0}</strong></div>
@@ -3628,11 +3704,20 @@ export default function DashboardPage() {
                     <span>Slot {item.sequence} · {item.planned_for_local || "time unavailable"}</span>
                     <h3>{item.draft?.headline || "Calendar item"}</h3>
                   </div>
-                  <span className={`approval-status approval-status-${item.approval_status}`}>
-                    {item.ready_to_publish
-                      ? "ready to publish"
-                      : item.approval_status.replaceAll("_", " ")}
-                  </span>
+                  <div className="safe-card-actions">
+                    <span className={`approval-status approval-status-${item.approval_status}`}>
+                      {item.ready_to_publish
+                        ? "ready to publish"
+                        : item.approval_status.replaceAll("_", " ")}
+                    </span>
+                    <button
+                      className="safe-remove-button"
+                      onClick={() => void removeApprovalItem(item.id)}
+                      disabled={approvalCleanupBusy !== null || approvalBusyItem === item.id}
+                    >
+                      {approvalCleanupBusy === item.id ? "Removing…" : "Remove"}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="approval-content-grid">
@@ -3783,10 +3868,23 @@ export default function DashboardPage() {
                 switches are ON. Carousel and Reel covers remain blocked until their full media payloads exist.
               </p>
             </div>
-            <span className={`publisher-state-badge ${publisherState?.publishing_active ? "publisher-state-live" : ""}`}>
-              {publisherState?.publishing_active ? "ARMED" : "SAFE / OFF"}
-            </span>
+            <div className="safe-heading-actions">
+              <button
+                className="safe-remove-button"
+                onClick={() => void removeAllPublications()}
+                disabled={publisherCleanupBusy !== null || !(publisherState?.publications.length)}
+              >
+                {publisherCleanupBusy === "all" ? "Clearing…" : "Clear history"}
+              </button>
+              <span className={`publisher-state-badge ${publisherState?.publishing_active ? "publisher-state-live" : ""}`}>
+                {publisherState?.publishing_active ? "ARMED" : "SAFE / OFF"}
+              </span>
+            </div>
           </div>
+
+          {publisherCleanupMessage ? (
+            <div className="safe-cleanup-message">{publisherCleanupMessage}</div>
+          ) : null}
 
           <div className="publisher-gates">
             <div>
@@ -3850,9 +3948,22 @@ export default function DashboardPage() {
                     <span>Publication #{publication.id}</span>
                     <h3>{publication.draft?.headline || "Instagram content"}</h3>
                   </div>
-                  <span className={`publication-status publication-status-${publication.status}`}>
-                    {publication.status.replaceAll("_", " ")}
-                  </span>
+                  <div className="safe-card-actions">
+                    <span className={`publication-status publication-status-${publication.status}`}>
+                      {publication.status.replaceAll("_", " ")}
+                    </span>
+                    <button
+                      className="safe-remove-button"
+                      onClick={() => void removePublication(publication.id)}
+                      disabled={publisherCleanupBusy !== null || publisherRetryId === publication.id}
+                    >
+                      {publisherCleanupBusy === publication.id
+                        ? "Removing…"
+                        : publication.status === "published"
+                          ? "Hide"
+                          : "Remove"}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="publication-meta">
