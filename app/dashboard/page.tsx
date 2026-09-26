@@ -1194,6 +1194,278 @@ export default function DashboardPage() {
     }
   }
 
+  async function removeManualRun(runId: number) {
+    if (!selectedSlug) return;
+
+    const run = manualRuns.find((candidate) => candidate.id === runId);
+    if (!run || ["queued", "running"].includes(run.status)) return;
+
+    if (!window.confirm(
+      "Remove this Manual Create history item? The run and generated workflow records stay preserved; this only archives it from Manual Create history.",
+    )) return;
+
+    setManualCleanupBusy(runId);
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/manual-content/${runId}`,
+      );
+      setManualMessage("Manual Create history item archived safely.");
+      await loadManualRuns();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setManualCleanupBusy(null);
+    }
+  }
+
+  async function removeAllManualRuns() {
+    if (!selectedSlug || !manualRuns.some((run) => !["queued", "running"].includes(run.status))) return;
+
+    if (!window.confirm(
+      "Clear completed Manual Create history? Active runs stay untouched and all workflow records remain preserved.",
+    )) return;
+
+    setManualCleanupBusy("all");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_runs: number } }>(
+        `/api/v1/tenants/${selectedSlug}/manual-content`,
+      );
+      setManualMessage(`Archived ${data.data.archived_runs} Manual Create history item(s).`);
+      await loadManualRuns();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setManualCleanupBusy(null);
+    }
+  }
+
+  async function removeCalendarItem(itemId: number) {
+    if (!selectedSlug) return;
+
+    if (!window.confirm(
+      "Remove this item from Calendar? It will be archived from the active workflow view and excluded from future publishing. Historical records remain preserved.",
+    )) return;
+
+    setCalendarCleanupBusy(itemId);
+    setCalendarCleanupMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/content-calendar/${itemId}`,
+      );
+      setCalendarCleanupMessage("Calendar item archived safely. Refresh Calendar to build a fresh plan if needed.");
+      await Promise.all([
+        loadCalendar(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setCalendarCleanupBusy(null);
+    }
+  }
+
+  async function removeAllCalendarItems() {
+    if (!selectedSlug || !(calendarState?.active_plan?.items.length)) return;
+
+    if (!window.confirm(
+      "Clear the current Calendar view? Items will be archived and excluded from future publishing; drafts, visuals and historical records remain preserved.",
+    )) return;
+
+    setCalendarCleanupBusy("all");
+    setCalendarCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_items: number } }>(
+        `/api/v1/tenants/${selectedSlug}/content-calendar`,
+      );
+      setCalendarCleanupMessage(`Archived ${data.data.archived_items} Calendar item(s). Refresh Calendar to create a new plan.`);
+      await Promise.all([
+        loadCalendar(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setCalendarCleanupBusy(null);
+    }
+  }
+
+  async function removeVisualGroup(assetGroupUuid: string) {
+    if (!selectedSlug) return;
+
+    if (!window.confirm(
+      "Remove this visual from Visuals? Files and history stay preserved. If this visual was locked for an unpublished post, that approval will be reset so it cannot publish with a removed visual.",
+    )) return;
+
+    setVisualCleanupBusy(assetGroupUuid);
+    setVisualCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_assets: number } }>(
+        `/api/v1/tenants/${selectedSlug}/visual-assets/${encodeURIComponent(assetGroupUuid)}`,
+      );
+      setVisualCleanupMessage(`Archived ${data.data.archived_assets} visual asset(s) safely.`);
+      await Promise.all([
+        loadVisualAssets(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setVisualCleanupBusy(null);
+    }
+  }
+
+  async function removeAllVisuals() {
+    if (!selectedSlug || !(visualState?.groups.length)) return;
+
+    if (!window.confirm(
+      "Clear all generated Visuals? Files remain preserved. Unpublished approvals that depend on these visuals will be reset to prevent accidental publishing.",
+    )) return;
+
+    setVisualCleanupBusy("all");
+    setVisualCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_assets: number } }>(
+        `/api/v1/tenants/${selectedSlug}/visual-assets`,
+      );
+      setVisualCleanupMessage(`Archived ${data.data.archived_assets} visual asset(s) safely.`);
+      await Promise.all([
+        loadVisualAssets(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setVisualCleanupBusy(null);
+    }
+  }
+
+  async function removeApprovalItem(itemId: number) {
+    if (!selectedSlug) return;
+
+    if (!window.confirm(
+      "Remove this item from Approval? It will be archived from the queue and blocked from future publishing. Existing published history is preserved.",
+    )) return;
+
+    setApprovalCleanupBusy(itemId);
+    setApprovalCleanupMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/approval-queue/${itemId}`,
+      );
+      setApprovalCleanupMessage("Approval item archived safely and blocked from future publishing.");
+      await Promise.all([
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setApprovalCleanupBusy(null);
+    }
+  }
+
+  async function removeAllApprovalItems() {
+    if (!selectedSlug || !(approvalState?.items.length)) return;
+
+    if (!window.confirm(
+      "Clear the Approval queue? All visible items will be safely archived and blocked from future publishing. Published records remain preserved.",
+    )) return;
+
+    setApprovalCleanupBusy("all");
+    setApprovalCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_items: number } }>(
+        `/api/v1/tenants/${selectedSlug}/approval-queue`,
+      );
+      setApprovalCleanupMessage(`Archived ${data.data.archived_items} Approval item(s) safely.`);
+      await Promise.all([
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setApprovalCleanupBusy(null);
+    }
+  }
+
+  async function removePublication(publicationId: number) {
+    if (!selectedSlug) return;
+
+    const publication = publisherState?.publications.find((row) => row.id === publicationId);
+    if (!publication) return;
+
+    const warning = publication.status === "published"
+      ? "Hide this published record from Publisher history? The Instagram post and internal publication record are NOT deleted."
+      : "Remove this publication attempt? It will be archived and any future retry/publish job for it will be blocked.";
+
+    if (!window.confirm(warning)) return;
+
+    setPublisherCleanupBusy(publicationId);
+    setPublisherCleanupMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/publisher/${publicationId}`,
+      );
+      setPublisherCleanupMessage(
+        publication.status === "published"
+          ? "Published history item hidden safely. The Instagram post and internal record are preserved."
+          : "Publication attempt archived and blocked from future publishing.",
+      );
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherCleanupBusy(null);
+    }
+  }
+
+  async function removeAllPublications() {
+    if (!selectedSlug || !(publisherState?.publications.length)) return;
+
+    if (!window.confirm(
+      "Clear Publisher history? Published Instagram posts are NOT deleted. Internal records remain preserved; unpublished attempts are archived and blocked from future processing.",
+    )) return;
+
+    setPublisherCleanupBusy("all");
+    setPublisherCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_publications: number } }>(
+        `/api/v1/tenants/${selectedSlug}/publisher`,
+      );
+      setPublisherCleanupMessage(`Archived ${data.data.archived_publications} publication record(s) safely.`);
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherCleanupBusy(null);
+    }
+  }
+
   async function loadApprovalQueue(): Promise<ApprovalQueueState | null> {
     if (!selectedSlug) return null;
 
