@@ -161,8 +161,12 @@ export default function DashboardPage() {
   const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
   const [publisherBusy, setPublisherBusy] = useState(false);
   const [publisherRetryId, setPublisherRetryId] = useState<number | null>(null);
+  const [publisherCleanupBusy, setPublisherCleanupBusy] = useState<number | "all" | null>(null);
+  const [publisherCleanupMessage, setPublisherCleanupMessage] = useState("");
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
   const [approvalBusyItem, setApprovalBusyItem] = useState<number | null>(null);
+  const [approvalCleanupBusy, setApprovalCleanupBusy] = useState<number | "all" | null>(null);
+  const [approvalCleanupMessage, setApprovalCleanupMessage] = useState("");
   const [runningDirector, setRunningDirector] = useState(false);
   const [generatingDrafts, setGeneratingDrafts] = useState(false);
   const [draftDeleteBusy, setDraftDeleteBusy] = useState<string | "all" | null>(null);
@@ -186,8 +190,13 @@ export default function DashboardPage() {
   const [manualScheduledFor, setManualScheduledFor] = useState("");
   const [manualBusy, setManualBusy] = useState(false);
   const [manualMessage, setManualMessage] = useState("");
+  const [manualCleanupBusy, setManualCleanupBusy] = useState<number | "all" | null>(null);
   const [planningCalendar, setPlanningCalendar] = useState(false);
+  const [calendarCleanupBusy, setCalendarCleanupBusy] = useState<number | "all" | null>(null);
+  const [calendarCleanupMessage, setCalendarCleanupMessage] = useState("");
   const [generatingVisuals, setGeneratingVisuals] = useState(false);
+  const [visualCleanupBusy, setVisualCleanupBusy] = useState<string | "all" | null>(null);
+  const [visualCleanupMessage, setVisualCleanupMessage] = useState("");
   const [connectingInstagram, setConnectingInstagram] = useState(false);
   const [syncingInstagram, setSyncingInstagram] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -1182,6 +1191,278 @@ export default function DashboardPage() {
       setError(errorMessage(caught));
     } finally {
       setPublisherRetryId(null);
+    }
+  }
+
+  async function removeManualRun(runId: number) {
+    if (!selectedSlug) return;
+
+    const run = manualRuns.find((candidate) => candidate.id === runId);
+    if (!run || ["queued", "running"].includes(run.status)) return;
+
+    if (!window.confirm(
+      "Remove this Manual Create history item? The run and generated workflow records stay preserved; this only archives it from Manual Create history.",
+    )) return;
+
+    setManualCleanupBusy(runId);
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/manual-content/${runId}`,
+      );
+      setManualMessage("Manual Create history item archived safely.");
+      await loadManualRuns();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setManualCleanupBusy(null);
+    }
+  }
+
+  async function removeAllManualRuns() {
+    if (!selectedSlug || !manualRuns.some((run) => !["queued", "running"].includes(run.status))) return;
+
+    if (!window.confirm(
+      "Clear completed Manual Create history? Active runs stay untouched and all workflow records remain preserved.",
+    )) return;
+
+    setManualCleanupBusy("all");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_runs: number } }>(
+        `/api/v1/tenants/${selectedSlug}/manual-content`,
+      );
+      setManualMessage(`Archived ${data.data.archived_runs} Manual Create history item(s).`);
+      await loadManualRuns();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setManualCleanupBusy(null);
+    }
+  }
+
+  async function removeCalendarItem(itemId: number) {
+    if (!selectedSlug) return;
+
+    if (!window.confirm(
+      "Remove this item from Calendar? It will be archived from the active workflow view and excluded from future publishing. Historical records remain preserved.",
+    )) return;
+
+    setCalendarCleanupBusy(itemId);
+    setCalendarCleanupMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/content-calendar/${itemId}`,
+      );
+      setCalendarCleanupMessage("Calendar item archived safely. Refresh Calendar to build a fresh plan if needed.");
+      await Promise.all([
+        loadCalendar(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setCalendarCleanupBusy(null);
+    }
+  }
+
+  async function removeAllCalendarItems() {
+    if (!selectedSlug || !(calendarState?.active_plan?.items.length)) return;
+
+    if (!window.confirm(
+      "Clear the current Calendar view? Items will be archived and excluded from future publishing; drafts, visuals and historical records remain preserved.",
+    )) return;
+
+    setCalendarCleanupBusy("all");
+    setCalendarCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_items: number } }>(
+        `/api/v1/tenants/${selectedSlug}/content-calendar`,
+      );
+      setCalendarCleanupMessage(`Archived ${data.data.archived_items} Calendar item(s). Refresh Calendar to create a new plan.`);
+      await Promise.all([
+        loadCalendar(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setCalendarCleanupBusy(null);
+    }
+  }
+
+  async function removeVisualGroup(assetGroupUuid: string) {
+    if (!selectedSlug) return;
+
+    if (!window.confirm(
+      "Remove this visual from Visuals? Files and history stay preserved. If this visual was locked for an unpublished post, that approval will be reset so it cannot publish with a removed visual.",
+    )) return;
+
+    setVisualCleanupBusy(assetGroupUuid);
+    setVisualCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_assets: number } }>(
+        `/api/v1/tenants/${selectedSlug}/visual-assets/${encodeURIComponent(assetGroupUuid)}`,
+      );
+      setVisualCleanupMessage(`Archived ${data.data.archived_assets} visual asset(s) safely.`);
+      await Promise.all([
+        loadVisualAssets(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setVisualCleanupBusy(null);
+    }
+  }
+
+  async function removeAllVisuals() {
+    if (!selectedSlug || !(visualState?.groups.length)) return;
+
+    if (!window.confirm(
+      "Clear all generated Visuals? Files remain preserved. Unpublished approvals that depend on these visuals will be reset to prevent accidental publishing.",
+    )) return;
+
+    setVisualCleanupBusy("all");
+    setVisualCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_assets: number } }>(
+        `/api/v1/tenants/${selectedSlug}/visual-assets`,
+      );
+      setVisualCleanupMessage(`Archived ${data.data.archived_assets} visual asset(s) safely.`);
+      await Promise.all([
+        loadVisualAssets(),
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setVisualCleanupBusy(null);
+    }
+  }
+
+  async function removeApprovalItem(itemId: number) {
+    if (!selectedSlug) return;
+
+    if (!window.confirm(
+      "Remove this item from Approval? It will be archived from the queue and blocked from future publishing. Existing published history is preserved.",
+    )) return;
+
+    setApprovalCleanupBusy(itemId);
+    setApprovalCleanupMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/approval-queue/${itemId}`,
+      );
+      setApprovalCleanupMessage("Approval item archived safely and blocked from future publishing.");
+      await Promise.all([
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setApprovalCleanupBusy(null);
+    }
+  }
+
+  async function removeAllApprovalItems() {
+    if (!selectedSlug || !(approvalState?.items.length)) return;
+
+    if (!window.confirm(
+      "Clear the Approval queue? All visible items will be safely archived and blocked from future publishing. Published records remain preserved.",
+    )) return;
+
+    setApprovalCleanupBusy("all");
+    setApprovalCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_items: number } }>(
+        `/api/v1/tenants/${selectedSlug}/approval-queue`,
+      );
+      setApprovalCleanupMessage(`Archived ${data.data.archived_items} Approval item(s) safely.`);
+      await Promise.all([
+        loadApprovalQueue(),
+        loadPublisher(),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setApprovalCleanupBusy(null);
+    }
+  }
+
+  async function removePublication(publicationId: number) {
+    if (!selectedSlug) return;
+
+    const publication = publisherState?.publications.find((row) => row.id === publicationId);
+    if (!publication) return;
+
+    const warning = publication.status === "published"
+      ? "Hide this published record from Publisher history? The Instagram post and internal publication record are NOT deleted."
+      : "Remove this publication attempt? It will be archived and any future retry/publish job for it will be blocked.";
+
+    if (!window.confirm(warning)) return;
+
+    setPublisherCleanupBusy(publicationId);
+    setPublisherCleanupMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/publisher/${publicationId}`,
+      );
+      setPublisherCleanupMessage(
+        publication.status === "published"
+          ? "Published history item hidden safely. The Instagram post and internal record are preserved."
+          : "Publication attempt archived and blocked from future publishing.",
+      );
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherCleanupBusy(null);
+    }
+  }
+
+  async function removeAllPublications() {
+    if (!selectedSlug || !(publisherState?.publications.length)) return;
+
+    if (!window.confirm(
+      "Clear Publisher history? Published Instagram posts are NOT deleted. Internal records remain preserved; unpublished attempts are archived and blocked from future processing.",
+    )) return;
+
+    setPublisherCleanupBusy("all");
+    setPublisherCleanupMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.delete<{ data: { archived_publications: number } }>(
+        `/api/v1/tenants/${selectedSlug}/publisher`,
+      );
+      setPublisherCleanupMessage(`Archived ${data.data.archived_publications} publication record(s) safely.`);
+      await loadPublisher();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setPublisherCleanupBusy(null);
     }
   }
 
@@ -2757,7 +3038,19 @@ export default function DashboardPage() {
                   <span>Recent manual creations</span>
                   <strong>{manualRuns.length}</strong>
                 </div>
-                <button onClick={() => void loadManualRuns()} disabled={!selectedSlug}>Refresh</button>
+                <div className="safe-cleanup-actions">
+                  <button onClick={() => void loadManualRuns()} disabled={!selectedSlug}>Refresh</button>
+                  <button
+                    className="safe-remove-button"
+                    onClick={() => void removeAllManualRuns()}
+                    disabled={
+                      manualCleanupBusy !== null ||
+                      !manualRuns.some((run) => !["queued", "running"].includes(run.status))
+                    }
+                  >
+                    {manualCleanupBusy === "all" ? "Clearing…" : "Clear history"}
+                  </button>
+                </div>
               </div>
 
               {manualRuns.length ? manualRuns.slice(0, 6).map((run) => (
@@ -2767,9 +3060,20 @@ export default function DashboardPage() {
                       <span>{run.content_type?.replaceAll("_", " ") || "content"} · {run.language?.toUpperCase()}</span>
                       <strong>{run.topic || run.draft?.headline || `Manual run #${run.id}`}</strong>
                     </div>
-                    <em className={`manual-run-status manual-run-status-${run.status}`}>
-                      {run.status}
-                    </em>
+                    <div className="safe-card-actions">
+                      <em className={`manual-run-status manual-run-status-${run.status}`}>
+                        {run.status}
+                      </em>
+                      {!["queued", "running"].includes(run.status) ? (
+                        <button
+                          className="safe-remove-button"
+                          onClick={() => void removeManualRun(run.id)}
+                          disabled={manualCleanupBusy !== null}
+                        >
+                          {manualCleanupBusy === run.id ? "Removing…" : "Remove"}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
 
                   {run.draft?.headline ? <p>{run.draft.headline}</p> : null}
@@ -3028,6 +3332,16 @@ export default function DashboardPage() {
             <div className="calendar-actions">
               <span className="shadow-badge">Suggested only · not scheduled on Instagram</span>
               <button
+                className="safe-remove-button"
+                onClick={() => void removeAllCalendarItems()}
+                disabled={
+                  calendarCleanupBusy !== null ||
+                  !(calendarState?.active_plan?.items.length)
+                }
+              >
+                {calendarCleanupBusy === "all" ? "Clearing…" : "Clear Calendar"}
+              </button>
+              <button
                 className="director-run-button"
                 onClick={planCalendar}
                 disabled={
@@ -3039,6 +3353,10 @@ export default function DashboardPage() {
               </button>
             </div>
           </div>
+
+          {calendarCleanupMessage ? (
+            <div className="safe-cleanup-message">{calendarCleanupMessage}</div>
+          ) : null}
 
           {calendarState?.active_plan ? (
             <>
@@ -3113,6 +3431,13 @@ export default function DashboardPage() {
                       )}
 
                       <p className="calendar-slot-rationale">{item.rationale}</p>
+                      <button
+                        className="safe-remove-button"
+                        onClick={() => void removeCalendarItem(item.id)}
+                        disabled={calendarCleanupBusy !== null}
+                      >
+                        {calendarCleanupBusy === item.id ? "Removing…" : "Remove from Calendar"}
+                      </button>
                     </div>
                   </article>
                   );
@@ -3159,6 +3484,13 @@ export default function DashboardPage() {
             </div>
             <div className="visual-actions">
               <span className="shadow-badge">Private draft assets · publishing locked</span>
+              <button
+                className="safe-remove-button"
+                onClick={() => void removeAllVisuals()}
+                disabled={visualCleanupBusy !== null || !(visualState?.groups.length)}
+              >
+                {visualCleanupBusy === "all" ? "Clearing…" : "Clear Visuals"}
+              </button>
               <button
                 className="director-run-button"
                 onClick={generateVisuals}
@@ -3211,6 +3543,10 @@ export default function DashboardPage() {
 
           {visualState?.latest_generation_run?.error ? (
             <p className="inline-error">{visualState.latest_generation_run.error}</p>
+          ) : null}
+
+          {visualCleanupMessage ? (
+            <div className="safe-cleanup-message">{visualCleanupMessage}</div>
           ) : null}
 
           <div className="visual-grid">
@@ -3281,6 +3617,14 @@ export default function DashboardPage() {
                       </div>
                     ) : null}
 
+                    <button
+                      className="safe-remove-button safe-remove-wide"
+                      onClick={() => void removeVisualGroup(group.asset_group_uuid)}
+                      disabled={visualCleanupBusy !== null}
+                    >
+                      {visualCleanupBusy === group.asset_group_uuid ? "Removing…" : "Remove visual"}
+                    </button>
+
                     <details className="version-history">
                       <summary>
                         Visual history · {group.versions.length} version{group.versions.length === 1 ? "" : "s"}
@@ -3324,12 +3668,25 @@ export default function DashboardPage() {
                 Later AI revisions cannot silently replace what you approved.
               </p>
             </div>
-            <span className="publisher-lock-badge">
-              {publisherState?.publishing_active
-                ? "Publisher armed · scheduled photo publishing"
-                : "Publisher gated · no Instagram publishing"}
-            </span>
+            <div className="safe-heading-actions">
+              <button
+                className="safe-remove-button"
+                onClick={() => void removeAllApprovalItems()}
+                disabled={approvalCleanupBusy !== null || !(approvalState?.items.length)}
+              >
+                {approvalCleanupBusy === "all" ? "Clearing…" : "Clear Approval"}
+              </button>
+              <span className="publisher-lock-badge">
+                {publisherState?.publishing_active
+                  ? "Publisher armed · scheduled publishing"
+                  : "Publisher gated · no Instagram publishing"}
+              </span>
+            </div>
           </div>
+
+          {approvalCleanupMessage ? (
+            <div className="safe-cleanup-message">{approvalCleanupMessage}</div>
+          ) : null}
 
           <div className="approval-stats">
             <div><span>Total</span><strong>{approvalState?.stats.total ?? 0}</strong></div>
@@ -3347,11 +3704,20 @@ export default function DashboardPage() {
                     <span>Slot {item.sequence} · {item.planned_for_local || "time unavailable"}</span>
                     <h3>{item.draft?.headline || "Calendar item"}</h3>
                   </div>
-                  <span className={`approval-status approval-status-${item.approval_status}`}>
-                    {item.ready_to_publish
-                      ? "ready to publish"
-                      : item.approval_status.replaceAll("_", " ")}
-                  </span>
+                  <div className="safe-card-actions">
+                    <span className={`approval-status approval-status-${item.approval_status}`}>
+                      {item.ready_to_publish
+                        ? "ready to publish"
+                        : item.approval_status.replaceAll("_", " ")}
+                    </span>
+                    <button
+                      className="safe-remove-button"
+                      onClick={() => void removeApprovalItem(item.id)}
+                      disabled={approvalCleanupBusy !== null || approvalBusyItem === item.id}
+                    >
+                      {approvalCleanupBusy === item.id ? "Removing…" : "Remove"}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="approval-content-grid">
@@ -3502,10 +3868,23 @@ export default function DashboardPage() {
                 switches are ON. Carousel and Reel covers remain blocked until their full media payloads exist.
               </p>
             </div>
-            <span className={`publisher-state-badge ${publisherState?.publishing_active ? "publisher-state-live" : ""}`}>
-              {publisherState?.publishing_active ? "ARMED" : "SAFE / OFF"}
-            </span>
+            <div className="safe-heading-actions">
+              <button
+                className="safe-remove-button"
+                onClick={() => void removeAllPublications()}
+                disabled={publisherCleanupBusy !== null || !(publisherState?.publications.length)}
+              >
+                {publisherCleanupBusy === "all" ? "Clearing…" : "Clear history"}
+              </button>
+              <span className={`publisher-state-badge ${publisherState?.publishing_active ? "publisher-state-live" : ""}`}>
+                {publisherState?.publishing_active ? "ARMED" : "SAFE / OFF"}
+              </span>
+            </div>
           </div>
+
+          {publisherCleanupMessage ? (
+            <div className="safe-cleanup-message">{publisherCleanupMessage}</div>
+          ) : null}
 
           <div className="publisher-gates">
             <div>
@@ -3569,9 +3948,22 @@ export default function DashboardPage() {
                     <span>Publication #{publication.id}</span>
                     <h3>{publication.draft?.headline || "Instagram content"}</h3>
                   </div>
-                  <span className={`publication-status publication-status-${publication.status}`}>
-                    {publication.status.replaceAll("_", " ")}
-                  </span>
+                  <div className="safe-card-actions">
+                    <span className={`publication-status publication-status-${publication.status}`}>
+                      {publication.status.replaceAll("_", " ")}
+                    </span>
+                    <button
+                      className="safe-remove-button"
+                      onClick={() => void removePublication(publication.id)}
+                      disabled={publisherCleanupBusy !== null || publisherRetryId === publication.id}
+                    >
+                      {publisherCleanupBusy === publication.id
+                        ? "Removing…"
+                        : publication.status === "published"
+                          ? "Hide"
+                          : "Remove"}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="publication-meta">

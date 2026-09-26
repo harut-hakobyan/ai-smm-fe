@@ -569,6 +569,51 @@ input:focus, select:focus { border-color: var(--accent); }
   font-size: 12px;
   line-height: 1.45;
 }
+
+.safe-cleanup-actions,
+.safe-card-actions,
+.safe-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.safe-heading-actions {
+  justify-content: flex-end;
+}
+.safe-remove-button {
+  border: 1px solid rgba(255,142,157,.24);
+  background: rgba(255,142,157,.055);
+  color: var(--danger);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.safe-remove-button:hover:not(:disabled) {
+  background: rgba(255,142,157,.11);
+  border-color: rgba(255,142,157,.42);
+}
+.safe-remove-button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+.safe-remove-wide {
+  width: 100%;
+  margin-top: 12px;
+}
+.safe-cleanup-message {
+  margin: 12px 0 0;
+  border: 1px solid rgba(141,255,180,.16);
+  background: rgba(141,255,180,.04);
+  color: #dcebe1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
 .draft-card-head > div > span {
   color: var(--accent);
   font-size: 10px;
