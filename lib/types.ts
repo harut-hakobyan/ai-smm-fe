@@ -535,15 +535,49 @@ export type VisualAssetState = {
 };
 
 
+export type ApprovalRevisionState = {
+  status: "queued" | "routing" | "revising" | "completed" | "failed";
+  message?: string | null;
+  scope?: "copy" | "visual" | "both";
+  routing?: {
+    scope?: "copy" | "visual" | "both";
+    summary?: string;
+    copy_instructions?: string;
+    visual_instructions?: string;
+    requires_ai_image_edit?: boolean;
+    replace_source?: boolean;
+    confidence?: "low" | "medium" | "high";
+  } | null;
+  revised_draft_id?: number | null;
+  revised_draft_version?: number | null;
+  critic_score?: number | null;
+  visual_asset_id?: number | null;
+  visual_version?: number | null;
+  error?: string | null;
+  queued_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  failed_at?: string | null;
+  event_id?: number | null;
+  action?: string | null;
+};
+
 export type ApprovalHistoryEvent = {
   id: number;
-  action: "approved" | "auto_approved" | "changes_requested" | "rejected";
+  action:
+    | "approved"
+    | "auto_approved"
+    | "changes_requested"
+    | "revision_completed"
+    | "revision_failed"
+    | "rejected";
   from_status: string | null;
   to_status: string;
   comment: string | null;
   user: { id: number; name: string } | null;
   locked_draft_id: number | null;
   locked_visual_asset_id: number | null;
+  revision: ApprovalRevisionState | null;
   created_at: string | null;
 };
 
@@ -569,6 +603,7 @@ export type ApprovalQueueItem = {
   ready_to_publish: boolean;
   approved_at: string | null;
   ready_to_publish_at: string | null;
+  revision: ApprovalRevisionState | null;
   approved_by: { id: number; name: string } | null;
   draft: {
     id: number;
