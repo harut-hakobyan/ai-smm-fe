@@ -1809,7 +1809,10 @@ export default function DashboardPage() {
               <span>Completed agents</span>
               <strong>
                 {commandCenter?.run
-                  ? commandCenter.run.completed_agents + "/" + commandCenter.run.total_agents
+                  ? (commandCenter.run.status === "completed"
+                      ? commandCenter.run.total_agents
+                      : commandCenter.run.completed_agents)
+                    + "/" + commandCenter.run.total_agents
                   : "0/12"}
               </strong>
               <div className="acc-progress">
@@ -1817,7 +1820,9 @@ export default function DashboardPage() {
                   style={{
                     width: commandCenter?.run
                       ? Math.round(
-                          (commandCenter.run.completed_agents
+                          ((commandCenter.run.status === "completed"
+                              ? commandCenter.run.total_agents
+                              : commandCenter.run.completed_agents)
                             / Math.max(1, commandCenter.run.total_agents))
                             * 100,
                         ) + "%"
@@ -1848,15 +1853,15 @@ export default function DashboardPage() {
             <div className="acc-pipeline">
               {commandCenter?.pipeline.map((agent, index) => (
                 <div className="acc-pipeline-node-wrap" key={agent.key}>
-                  <div className={`acc-pipeline-node status-${agent.status}`}>
+                  <div className={`acc-pipeline-node acc-state-${commandCenter?.run?.status === "completed" && agent.status === "waiting" ? "not-recorded" : agent.status}`}>
                     <div className="acc-agent-orb">
                       {agent.label.slice(0, 1)}
                     </div>
                     <strong>{agent.label}</strong>
-                    <small>{agent.status.replaceAll("_", " ")}</small>
+                    <small>{commandCenter?.run?.status === "completed" && agent.status === "waiting" ? "not recorded" : agent.status.replaceAll("_", " ")}</small>
                   </div>
                   {index < (commandCenter?.pipeline.length ?? 0) - 1 ? (
-                    <span className={`acc-pipeline-line status-${agent.status}`} />
+                    <span className={`acc-pipeline-line acc-state-${commandCenter?.run?.status === "completed" && agent.status === "waiting" ? "not-recorded" : agent.status}`} />
                   ) : null}
                 </div>
               ))}
@@ -1894,7 +1899,9 @@ export default function DashboardPage() {
                   ))
                 ) : (
                   <div className="acc-empty">
-                    New Autopilot runs will stream agent activity here.
+                    {commandCenter?.run?.status === "completed"
+                      ? "This historical run predates detailed Agent Activity tracking. New runs will show the full live event timeline."
+                      : "New Autopilot runs will stream agent activity here."}
                   </div>
                 )}
               </div>
@@ -1906,7 +1913,7 @@ export default function DashboardPage() {
                   <strong>Current Agent</strong>
                   <small>Useful decision summary, not hidden chain-of-thought</small>
                 </div>
-                <span className={`acc-status-tag status-${commandCenter?.current_agent?.status ?? "waiting"}`}>
+                <span className={`acc-status-tag acc-state-${commandCenter?.current_agent?.status ?? "waiting"}`}>
                   {commandCenter?.current_agent?.status ?? "waiting"}
                 </span>
               </div>
@@ -1986,7 +1993,7 @@ export default function DashboardPage() {
             </div>
             <div className="acc-agent-overview">
               {commandCenter?.agent_overview.map((agent) => (
-                <div className={`acc-overview-card status-${agent.status}`} key={agent.key}>
+                <div className={`acc-overview-card acc-state-${agent.status}`} key={agent.key}>
                   <div>
                     <strong>{agent.label}</strong>
                     <span>{agent.status.replaceAll("_", " ")}</span>
@@ -2042,7 +2049,7 @@ export default function DashboardPage() {
                   >
                     <span>#{run.id}</span>
                     <time>{formatLocalDateTime(run.started_at || run.created_at)}</time>
-                    <em className={`status-${run.status}`}>{run.status}</em>
+                    <em className={`acc-state-${run.status}`}>{run.status}</em>
                     <strong>{run.completed_agents}/{run.total_agents}</strong>
                   </button>
                 ))}
