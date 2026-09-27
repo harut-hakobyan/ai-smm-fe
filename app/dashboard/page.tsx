@@ -1580,6 +1580,30 @@ export default function DashboardPage() {
     }
   }
 
+  const approvalRevisionActive = approvalState?.items.some((item) =>
+    ["queued", "routing", "revising"].includes(item.revision?.status ?? ""),
+  ) ?? false;
+
+  useEffect(() => {
+    if (!selectedSlug || !approvalRevisionActive) return;
+
+    const timer = window.setInterval(() => {
+      Promise.all([
+        loadApprovalQueue(),
+        activeSection === "command-center"
+          ? loadCommandCenter(commandCenterRunId)
+          : Promise.resolve(null),
+      ]).catch((caught) => setError(errorMessage(caught)));
+    }, 3000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    selectedSlug,
+    approvalRevisionActive,
+    activeSection,
+    commandCenterRunId,
+  ]);
+
   useEffect(() => {
     if (!selectedSlug || !conversationState?.enabled) return;
 
@@ -4530,6 +4554,44 @@ export default function DashboardPage() {
                   </div>
                 ) : null}
 
+                {item.revision
+                  && ["changes_requested", "pending"].includes(item.approval_status) ? (
+                  <div className={`approval-revision-state revision-${item.revision.status}`}>
+                    <div>
+                      <strong>
+                        {item.revision.status === "completed"
+                          ? "Requested changes completed"
+                          : item.revision.status === "failed"
+                            ? "Requested changes need attention"
+                            : "AI agents are revising this item"}
+                      </strong>
+                      <span>
+                        {item.revision.message
+                          || item.revision.status.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                    <div className="approval-revision-meta">
+                      {item.revision.scope ? (
+                        <span>
+                          Scope · {item.revision.scope.replaceAll("_", " ")}
+                        </span>
+                      ) : null}
+                      {item.revision.critic_score != null ? (
+                        <span>Critic · {item.revision.critic_score}/100</span>
+                      ) : null}
+                      {item.revision.revised_draft_version != null ? (
+                        <span>Text v{item.revision.revised_draft_version}</span>
+                      ) : null}
+                      {item.revision.visual_version != null ? (
+                        <span>Visual v{item.revision.visual_version}</span>
+                      ) : null}
+                    </div>
+                    {item.revision.error ? (
+                      <p>{item.revision.error}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 <textarea
                   className="approval-comment"
                   value={approvalComments[item.id] ?? ""}
@@ -4553,6 +4615,7 @@ export default function DashboardPage() {
                     onClick={() => approvalAction(item.id, "approve")}
                     disabled={
                       approvalBusyItem === item.id ||
+                      ["queued", "routing", "revising"].includes(item.revision?.status ?? "") ||
                       !item.draft ||
                       item.draft.status !== "approved" ||
                       !item.recommended_visual ||
@@ -4563,14 +4626,22 @@ export default function DashboardPage() {
                   </button>
                   <button
                     onClick={() => approvalAction(item.id, "request-changes")}
-                    disabled={approvalBusyItem === item.id}
+                    disabled={
+                      approvalBusyItem === item.id
+                      || ["queued", "routing", "revising"].includes(item.revision?.status ?? "")
+                    }
                   >
-                    Request changes
+                    {["queued", "routing", "revising"].includes(item.revision?.status ?? "")
+                      ? "Agents revising…"
+                      : "Request changes"}
                   </button>
                   <button
                     className="approval-reject"
                     onClick={() => approvalAction(item.id, "reject")}
-                    disabled={approvalBusyItem === item.id}
+                    disabled={
+                      approvalBusyItem === item.id
+                      || ["queued", "routing", "revising"].includes(item.revision?.status ?? "")
+                    }
                   >
                     Reject
                   </button>
