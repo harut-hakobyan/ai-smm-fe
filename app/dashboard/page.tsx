@@ -142,7 +142,7 @@ export default function DashboardPage() {
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
   const [agentSettingsBusy, setAgentSettingsBusy] = useState<string | null>(null);
-  const [expandedAgent, setExpandedAgent] = useState<string | null>("visual_creator");
+  const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
   const [director, setDirector] = useState<DirectorState | null>(null);
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
