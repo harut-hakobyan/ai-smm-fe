@@ -201,6 +201,13 @@ export type DirectorRecommendation = {
   angle: string;
   rationale: string;
   evidence: string[];
+  required_media: Array<{
+    subject: string;
+    asset_type: "image" | "video";
+    min_count: number;
+    rationale: string;
+    match_terms: string[];
+  }>;
 };
 
 export type DirectorResult = {
@@ -893,7 +900,7 @@ export type AutopilotStep = {
   id: number;
   sequence: number;
   stage: string;
-  status: "pending" | "running" | "completed" | "skipped" | "failed";
+  status: "pending" | "running" | "completed" | "skipped" | "failed" | "waiting_for_asset";
   attempt: number;
   request: Record<string, unknown>;
   result: Record<string, unknown>;
@@ -905,7 +912,7 @@ export type AutopilotStep = {
 export type AutopilotRun = {
   id: number;
   uuid: string;
-  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  status: "queued" | "running" | "completed" | "failed" | "cancelled" | "waiting_for_asset";
   trigger: string;
   mode: string;
   capability_snapshot: AutopilotCapabilities | Record<string, unknown>;
@@ -927,7 +934,7 @@ export type AgentCommandPipelineItem = {
   key: string;
   label: string;
   stage: string;
-  status: "waiting" | "running" | "completed" | "skipped" | "failed";
+  status: "waiting" | "running" | "completed" | "skipped" | "failed" | "waiting_for_asset";
   attempt: number;
   started_at: string | null;
   completed_at: string | null;
@@ -995,6 +1002,22 @@ export type AgentCommandHandoff = {
   occurred_at: string | null;
 };
 
+export type DirectorAssetRequest = {
+  id: number;
+  uuid: string;
+  status: "waiting" | "fulfilled" | "declined" | "superseded";
+  asset_type: "image" | "video";
+  subject: string;
+  quantity: number;
+  rationale: string | null;
+  match_terms: string[];
+  strategy_context: Record<string, unknown>;
+  fulfilled_asset_ids: number[];
+  requested_at: string | null;
+  fulfilled_at: string | null;
+  declined_at: string | null;
+};
+
 export type AgentCommandCenterState = {
   run: AgentCommandRun | null;
   pipeline: AgentCommandPipelineItem[];
@@ -1002,5 +1025,6 @@ export type AgentCommandCenterState = {
   current_agent: AgentCommandCurrentAgent | null;
   agent_overview: AgentCommandOverviewItem[];
   handoffs: AgentCommandHandoff[];
+  asset_requests: DirectorAssetRequest[];
   recent_runs: AgentCommandRun[];
 };
