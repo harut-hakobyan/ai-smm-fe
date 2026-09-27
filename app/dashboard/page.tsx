@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -205,6 +205,7 @@ export default function DashboardPage() {
   const [autopilotMessage, setAutopilotMessage] = useState("");
   const [commandCenter, setCommandCenter] = useState<AgentCommandCenterState | null>(null);
   const [commandCenterRunId, setCommandCenterRunId] = useState<number | null>(null);
+  const [assetRequestBusyId, setAssetRequestBusyId] = useState<number | null>(null);
   const [trendState, setTrendState] = useState<TrendIntelligenceState | null>(null);
   const [trendScanBusy, setTrendScanBusy] = useState(false);
   const [agentSettingsBusy, setAgentSettingsBusy] = useState<string | null>(null);
@@ -399,7 +400,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const runStatus = autopilotStatus?.latest_run?.status;
 
-    if (!selectedSlug || !["queued", "running"].includes(runStatus ?? "")) {
+    if (!selectedSlug || !["queued", "running", "waiting_for_asset"].includes(runStatus ?? "")) {
       return;
     }
 
@@ -549,7 +550,7 @@ export default function DashboardPage() {
     return data.data;
   }
 
-  async function uploadSourceFiles(files: File[]) {
+  async function uploadSourceFiles(files: File[], assetRequestId?: number) {
     if (!selectedSlug || files.length === 0) return;
 
     const accepted = files
@@ -579,6 +580,9 @@ export default function DashboardPage() {
         const form = new FormData();
         form.append("file", file);
         form.append("title", file.name.replace(/\.[^.]+$/, "").replaceAll("_", " "));
+        if (assetRequestId) {
+          form.append("asset_request_id", String(assetRequestId));
+        }
 
         await api.post(
           `/api/v1/tenants/${selectedSlug}/source-assets`,
@@ -588,13 +592,57 @@ export default function DashboardPage() {
 
       const assets = await loadSourceAssets();
       setMediaMessage(
-        `${accepted.length} file(s) uploaded. AI analysis is running in the background · ${assets.length} total assets.`,
+        assetRequestId
+          ? `${accepted.length} requested file(s) uploaded. Media Intelligence is analyzing them now; Director will resume automatically when the request is satisfied.`
+          : `${accepted.length} file(s) uploaded. AI analysis is running in the background · ${assets.length} total assets.`,
       );
       await loadAutopilot().catch(() => undefined);
+      if (activeSection === "command-center") {
+        await loadCommandCenter(commandCenterRunId).catch(() => undefined);
+      }
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setMediaUploading(false);
+    }
+  }
+
+  async function uploadDirectorRequestFiles(
+    request: DirectorAssetRequest,
+    files: File[],
+  ) {
+    if (!files.length) return;
+
+    setAssetRequestBusyId(request.id);
+    try {
+      await uploadSourceFiles(files, request.id);
+    } finally {
+      setAssetRequestBusyId(null);
+    }
+  }
+
+  async function declineDirectorAssetRequest(request: DirectorAssetRequest) {
+    if (!selectedSlug || request.status !== "waiting") return;
+
+    setAssetRequestBusyId(request.id);
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/asset-requests/${request.id}/decline`,
+      );
+      setAutopilotMessage(
+        `Director was told that “${request.subject}” cannot be provided. The saved cycle is re-planning now.`,
+      );
+      await Promise.all([
+        loadCommandCenter(commandCenterRunId).catch(() => undefined),
+        loadAutopilot().catch(() => undefined),
+        loadDirector().catch(() => undefined),
+      ]);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setAssetRequestBusyId(null);
     }
   }
 
@@ -1820,7 +1868,9 @@ export default function DashboardPage() {
                 <i />
                 {commandCenter?.run?.status === "running"
                   ? "Autopilot Running"
-                  : commandCenter?.run?.status ?? "No active run"}
+                  : commandCenter?.run?.status === "waiting_for_asset"
+                    ? "Waiting for media"
+                    : commandCenter?.run?.status ?? "No active run"}
               </span>
             </div>
           </div>
@@ -1882,6 +1932,86 @@ export default function DashboardPage() {
               </small>
             </article>
           </div>
+
+          {commandCenter?.asset_requests?.length ? (
+            <article className="acc-panel acc-asset-requests-panel">
+              <div className="acc-panel-heading">
+                <div>
+                  <strong>Director Media Requests</strong>
+                  <small>Strategic assets needed before the saved plan can continue</small>
+                </div>
+                <span>
+                  {commandCenter.asset_requests.filter((request) => request.status === "waiting").length} waiting
+                </span>
+              </div>
+              <div className="acc-asset-request-grid">
+                {commandCenter.asset_requests.map((request) => {
+                  const fulfilledCount = request.fulfilled_asset_ids?.length ?? 0;
+                  const busy = assetRequestBusyId === request.id;
+                  const inputId = `director-asset-request-${request.id}`;
+
+                  return (
+                    <div className={`acc-asset-request acc-request-${request.status}`} key={request.id}>
+                      <div className="acc-asset-request-head">
+                        <div>
+                          <span>{request.asset_type === "video" ? "VIDEO REQUEST" : "IMAGE REQUEST"}</span>
+                          <h3>{request.subject}</h3>
+                        </div>
+                        <em>{request.status.replaceAll("_", " ")}</em>
+                      </div>
+                      <p>
+                        {request.rationale || "Director requires this real business media for the selected strategy."}
+                      </p>
+                      <div className="acc-asset-request-meta">
+                        <span>{Math.min(fulfilledCount, request.quantity)}/{request.quantity} matched</span>
+                        {request.match_terms?.length ? (
+                          <span>Match: {request.match_terms.slice(0, 4).join(" · ")}</span>
+                        ) : null}
+                      </div>
+                      {request.status === "waiting" ? (
+                        <div className="acc-asset-request-actions">
+                          <label className="button primary" htmlFor={inputId}>
+                            {busy ? "Working…" : "Upload requested media"}
+                          </label>
+                          <input
+                            id={inputId}
+                            className="media-file-input"
+                            type="file"
+                            accept={request.asset_type === "video"
+                              ? "video/mp4,video/quicktime"
+                              : "image/jpeg,image/png,image/webp"}
+                            multiple={request.quantity > 1}
+                            disabled={busy || mediaUploading}
+                            onChange={(event) => {
+                              const files = Array.from(event.target.files ?? []);
+                              void uploadDirectorRequestFiles(request, files);
+                              event.target.value = "";
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="button ghost danger"
+                            disabled={busy || mediaUploading}
+                            onClick={() => void declineDirectorAssetRequest(request)}
+                          >
+                            Can’t provide
+                          </button>
+                        </div>
+                      ) : (
+                        <small className="acc-asset-request-finished">
+                          {request.status === "fulfilled"
+                            ? "Media Intelligence matched this request. The plan resumed automatically."
+                            : request.status === "declined"
+                              ? "Unavailable — Director was asked to re-plan."
+                              : "Superseded by a newer Director plan."}
+                        </small>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </article>
+          ) : null}
 
           <article className="acc-panel acc-pipeline-panel">
             <div className="acc-panel-heading">
