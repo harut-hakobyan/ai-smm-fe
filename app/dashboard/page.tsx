@@ -123,6 +123,14 @@ function autopilotStageLabel(stage: string): string {
   return agent?.[0] ?? AUTOPILOT_STAGE_LABELS[stage] ?? stage.replaceAll("_", " ");
 }
 
+function criticLevelLabel(value: number): string {
+  if (value >= 97) return "Extreme";
+  if (value >= 90) return "Very strict";
+  if (value >= 80) return "Strict";
+  if (value >= 60) return "Standard";
+  return "Flexible";
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -143,6 +151,8 @@ export default function DashboardPage() {
   const [autopilotMessage, setAutopilotMessage] = useState("");
   const [agentSettingsBusy, setAgentSettingsBusy] = useState<string | null>(null);
   const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
+  const [criticThresholdDraft, setCriticThresholdDraft] = useState(85);
+  const [criticMaxRevisionsDraft, setCriticMaxRevisionsDraft] = useState(1);
   const [director, setDirector] = useState<DirectorState | null>(null);
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
@@ -219,6 +229,14 @@ export default function DashboardPage() {
       window.sessionStorage.setItem("ai-smm-workspace", selectedSlug);
     }
   }, [selectedSlug]);
+
+  useEffect(() => {
+    setCriticThresholdDraft(details?.settings?.critic_approval_threshold ?? 85);
+    setCriticMaxRevisionsDraft(details?.settings?.critic_max_revisions ?? 1);
+  }, [
+    details?.settings?.critic_approval_threshold,
+    details?.settings?.critic_max_revisions,
+  ]);
 
   useEffect(() => {
     if (!selectedSlug) return;
@@ -616,6 +634,43 @@ export default function DashboardPage() {
         : mode === "ai_enhance"
           ? "Story mode set to AI Enhance. Good real source images remain untouched; AI edits only weaker sources."
           : "Story mode set to Smart real media. Stories use real Media Library images and local rendering.",
+    );
+  }
+
+  async function setCriticAutoMode(enabled: boolean) {
+    await updateTenantSettings(
+      { critic_auto_mode: enabled },
+      "critic-policy",
+    );
+
+    setAutopilotMessage(
+      enabled
+        ? "Critic Auto mode enabled. Approval works exactly like the current built-in Critic policy."
+        : "Critic Custom mode enabled. Your approval threshold and revision limit now control approval quality.",
+    );
+  }
+
+  async function saveCriticThreshold(value: number) {
+    const threshold = Math.max(0, Math.min(100, Math.round(value)));
+    setCriticThresholdDraft(threshold);
+
+    if (threshold === (details?.settings?.critic_approval_threshold ?? 85)) {
+      return;
+    }
+
+    await updateTenantSettings(
+      { critic_approval_threshold: threshold },
+      "critic-threshold",
+    );
+  }
+
+  async function setCriticMaxRevisions(value: number) {
+    const revisions = Math.max(0, Math.min(3, Math.round(value)));
+    setCriticMaxRevisionsDraft(revisions);
+
+    await updateTenantSettings(
+      { critic_max_revisions: revisions },
+      "critic-revisions",
     );
   }
 
@@ -2349,6 +2404,12 @@ export default function DashboardPage() {
                               ? "Real media first · AI image edits allowed"
                               : "Real-media-only mode"}
                           </small>
+                        ) : stage === "critic" ? (
+                          <small>
+                            {details?.settings?.critic_auto_mode !== false
+                              ? "Auto quality policy"
+                              : "Custom · minimum " + criticThresholdDraft + "/100"}
+                          </small>
                         ) : null}
                       </div>
 
@@ -2383,7 +2444,124 @@ export default function DashboardPage() {
 
                     {expanded ? (
                       <div className="agent-config-panel">
-                        {stage === "visual_creator" ? (
+                        {stage === "critic" ? (
+                          <div className="critic-agent-settings">
+                            <div className="agent-config-heading">
+                              <div>
+                                <strong>Critic approval policy</strong>
+                                <small>
+                                  Auto preserves the current built-in Critic behavior. Turn Auto off to require your own minimum score before approval.
+                                </small>
+                              </div>
+                              <span className="agent-config-cost-hint">
+                                {details?.settings?.critic_auto_mode !== false ? "AUTO" : "CUSTOM"}
+                              </span>
+                            </div>
+
+                            <label className="agent-config-toggle">
+                              <input
+                                type="checkbox"
+                                checked={details?.settings?.critic_auto_mode !== false}
+                                onChange={(event) =>
+                                  void setCriticAutoMode(event.target.checked)
+                                }
+                                disabled={agentSettingsBusy !== null}
+                              />
+                              <span>
+                                <strong>Auto</strong>
+                                <small>
+                                  Checked by default. Uses the same Critic rules as today, including the current quality gates and one revision pass.
+                                </small>
+                              </span>
+                            </label>
+
+                            <div
+                              className={"critic-custom-settings " + (details?.settings?.critic_auto_mode !== false ? "is-disabled" : "")}
+                            >
+                              <div className="critic-threshold-heading">
+                                <div>
+                                  <strong>Minimum approval score</strong>
+                                  <small>
+                                    Content must reach at least this overall Critic score to be approved. Hard factual-safety gates still apply.
+                                  </small>
+                                </div>
+                                <div className="critic-threshold-value">
+                                  <strong>{criticThresholdDraft}</strong>
+                                  <span>/ 100 · {criticLevelLabel(criticThresholdDraft)}</span>
+                                </div>
+                              </div>
+
+                              <input
+                                className="critic-threshold-range"
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="1"
+                                value={criticThresholdDraft}
+                                onChange={(event) =>
+                                  setCriticThresholdDraft(Number(event.target.value))
+                                }
+                                onPointerUp={() =>
+                                  void saveCriticThreshold(criticThresholdDraft)
+                                }
+                                onBlur={() =>
+                                  void saveCriticThreshold(criticThresholdDraft)
+                                }
+                                disabled={
+                                  details?.settings?.critic_auto_mode !== false
+                                  || agentSettingsBusy !== null
+                                }
+                                style={{
+                                  background:
+                                    "linear-gradient(to right, var(--accent) 0%, var(--accent) "
+                                    + criticThresholdDraft
+                                    + "%, rgba(255,255,255,.09) "
+                                    + criticThresholdDraft
+                                    + "%, rgba(255,255,255,.09) 100%)",
+                                }}
+                              />
+                              <div className="critic-range-scale">
+                                <span>0</span>
+                                <span>25</span>
+                                <span>50</span>
+                                <span>75</span>
+                                <span>100</span>
+                              </div>
+
+                              <div className="critic-revision-setting">
+                                <div>
+                                  <strong>Maximum Critic revisions</strong>
+                                  <small>
+                                    If content is below your threshold, Creator can revise and Critic can score it again up to this many times.
+                                  </small>
+                                </div>
+                                <div className="critic-revision-options">
+                                  {[0, 1, 2, 3].map((value) => (
+                                    <button
+                                      type="button"
+                                      key={value}
+                                      className={criticMaxRevisionsDraft === value ? "is-active" : ""}
+                                      onClick={() => void setCriticMaxRevisions(value)}
+                                      disabled={
+                                        details?.settings?.critic_auto_mode !== false
+                                        || agentSettingsBusy !== null
+                                      }
+                                    >
+                                      {value}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="critic-policy-example">
+                                <strong>{criticThresholdDraft}/100 approval floor</strong>
+                                <span>
+                                  Example: with 95, a score of 94 is not approved. It is revised again when revision budget remains; otherwise it stays blocked for review.
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        ) : stage === "visual_creator" ? (
                           <div className="visual-agent-settings">
                             <div className="agent-config-heading">
                               <div>

@@ -27,6 +27,9 @@ export type Tenant = {
     allow_ai_images: boolean;
     allow_ai_story_images: boolean;
     story_visual_mode: StoryVisualMode;
+    critic_auto_mode: boolean;
+    critic_approval_threshold: number;
+    critic_max_revisions: number;
     conversation_intelligence_enabled: boolean;
     reply_drafts_enabled: boolean;
     reply_sending_enabled: boolean;
