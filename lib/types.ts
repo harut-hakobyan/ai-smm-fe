@@ -535,15 +535,35 @@ export type VisualAssetState = {
 };
 
 
+export type ApprovalRevisionState = {
+  status: string;
+  message?: string | null;
+  scope?: "copy" | "visual" | "both";
+  routing?: {
+    scope?: "copy" | "visual" | "both";
+    summary?: string;
+    confidence?: string;
+    requires_ai_image_edit?: boolean;
+    replace_source?: boolean;
+  };
+  revised_draft_id?: number;
+  revised_draft_version?: number;
+  error?: string | null;
+  queued_at?: string;
+  started_at?: string;
+  completed_at?: string;
+};
+
 export type ApprovalHistoryEvent = {
   id: number;
-  action: "approved" | "auto_approved" | "changes_requested" | "rejected";
+  action: "approved" | "auto_approved" | "changes_requested" | "revision_completed" | "rejected";
   from_status: string | null;
   to_status: string;
   comment: string | null;
   user: { id: number; name: string } | null;
   locked_draft_id: number | null;
   locked_visual_asset_id: number | null;
+  snapshot: Record<string, unknown>;
   created_at: string | null;
 };
 
@@ -566,6 +586,7 @@ export type ApprovalQueueItem = {
   planned_for: string | null;
   planned_for_local: string | null;
   approval_status: "pending" | "approved" | "changes_requested" | "rejected";
+  revision: ApprovalRevisionState | null;
   ready_to_publish: boolean;
   approved_at: string | null;
   ready_to_publish_at: string | null;
