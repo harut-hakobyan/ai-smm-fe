@@ -4843,3 +4843,116 @@ input:focus, select:focus { border-color: var(--accent); }
     grid-template-columns:1fr;
   }
 }
+
+/* Director media requests */
+.acc-asset-requests-panel {
+  border-color:rgba(255,255,255,.1);
+}
+.acc-asset-request-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.acc-asset-request {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  min-width:0;
+  padding:14px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;
+  background:rgba(255,255,255,.025);
+}
+.acc-asset-request-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+.acc-asset-request-head > div {
+  min-width:0;
+}
+.acc-asset-request-head span,
+.acc-asset-request-meta span {
+  font-size:9px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  opacity:.66;
+}
+.acc-asset-request-head h3 {
+  margin:4px 0 0;
+  font-size:17px;
+  line-height:1.2;
+}
+.acc-asset-request-head em {
+  flex:0 0 auto;
+  padding:5px 8px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:999px;
+  font-size:9px;
+  font-style:normal;
+  text-transform:uppercase;
+}
+.acc-asset-request > p {
+  margin:0;
+  font-size:11px;
+  line-height:1.55;
+  opacity:.8;
+}
+.acc-asset-request-meta {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px 12px;
+}
+.acc-asset-request-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:auto;
+}
+.acc-asset-request-actions .button {
+  min-height:36px;
+}
+.acc-asset-request-finished {
+  display:block;
+  margin-top:auto;
+  font-size:10px;
+  line-height:1.45;
+  opacity:.72;
+}
+.acc-request-fulfilled {
+  opacity:.72;
+}
+.acc-request-declined,
+.acc-request-superseded {
+  opacity:.58;
+}
+.acc-live-pill.acc-waiting_for_asset i {
+  animation:none;
+}
+@media (max-width:720px) {
+  .acc-asset-request-grid {
+    grid-template-columns:1fr;
+  }
+  .acc-asset-request {
+    padding:11px;
+    border-radius:11px;
+  }
+  .acc-asset-request-head h3 {
+    font-size:14px;
+  }
+  .acc-asset-request > p {
+    font-size:9px;
+  }
+  .acc-asset-request-actions {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+  }
+  .acc-asset-request-actions .button {
+    width:100%;
+    min-width:0;
+    padding-left:8px;
+    padding-right:8px;
+    font-size:8px;
+  }
+}
