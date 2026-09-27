@@ -5454,3 +5454,210 @@ input:focus, select:focus { border-color: var(--accent); }
   .inbox-order-button { min-height:34px; }
   .inbox-commerce-row { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Instagram sales pipeline */
+.instagram-sales-pipeline {
+  display:grid;
+  gap:10px;
+  margin-top:12px;
+  padding:12px;
+  border:1px solid rgba(67,229,137,.12);
+  border-radius:12px;
+  background:rgba(67,229,137,.025);
+}
+.instagram-sales-pipeline-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+.instagram-sales-pipeline-head > div {
+  display:grid;
+  gap:4px;
+}
+.instagram-sales-pipeline-head > div > span {
+  color:#7f91a1;
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+}
+.instagram-sales-pipeline-head strong {
+  color:#e7f0f8;
+  font-size:12px;
+}
+.instagram-sales-pipeline-head small {
+  max-width:720px;
+  color:#8293a2;
+  font-size:8px;
+  line-height:1.45;
+}
+.sales-pipeline-on,
+.sales-pipeline-off {
+  flex:0 0 auto;
+  padding:5px 8px;
+  border-radius:999px;
+  font-size:7px;
+  font-weight:900;
+  letter-spacing:.06em;
+}
+.sales-pipeline-on {
+  border:1px solid rgba(67,229,137,.2);
+  background:rgba(67,229,137,.07);
+  color:#7cebac;
+}
+.sales-pipeline-off {
+  border:1px solid rgba(255,255,255,.08);
+  background:rgba(255,255,255,.025);
+  color:#8b9aa8;
+}
+.instagram-sales-pipeline-kpis {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:7px;
+}
+.instagram-sales-pipeline-kpis > div {
+  display:grid;
+  gap:4px;
+  padding:9px;
+  border:1px solid rgba(255,255,255,.05);
+  border-radius:8px;
+  background:rgba(255,255,255,.015);
+}
+.instagram-sales-pipeline-kpis span {
+  color:#7f8f9d;
+  font-size:7px;
+  font-weight:800;
+  text-transform:uppercase;
+}
+.instagram-sales-pipeline-kpis strong {
+  color:#e6eef6;
+  font-size:14px;
+}
+.instagram-sales-conversations {
+  display:grid;
+  gap:7px;
+}
+.instagram-sales-conversation {
+  display:grid;
+  gap:7px;
+  padding:9px;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:9px;
+  background:rgba(8,18,27,.46);
+}
+.instagram-sales-conversation-main {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:9px;
+}
+.instagram-sales-conversation-main > div {
+  min-width:0;
+  display:grid;
+  gap:3px;
+}
+.instagram-sales-conversation-main strong {
+  color:#dbe6ef;
+  font-size:9px;
+  overflow-wrap:anywhere;
+}
+.instagram-sales-conversation-main span {
+  color:#778897;
+  font-size:7px;
+}
+.instagram-sales-conversation-meta {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.instagram-sales-conversation-meta > span {
+  padding:4px 6px;
+  border:1px solid rgba(255,255,255,.05);
+  border-radius:999px;
+  color:#8292a0;
+  font-size:7px;
+}
+.instagram-sales-conversation > p {
+  margin:0;
+  color:#8798a7;
+  font-size:8px;
+  line-height:1.45;
+}
+.sales-stage-badge {
+  display:inline-flex;
+  align-items:center;
+  width:max-content;
+  padding:4px 7px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:999px;
+  font-size:7px !important;
+  font-weight:850;
+  text-transform:capitalize;
+}
+.sales-stage-lead {
+  border-color:rgba(121,92,255,.22);
+  background:rgba(121,92,255,.07);
+  color:#b4a2ff !important;
+}
+.sales-stage-high_intent {
+  border-color:rgba(61,146,255,.22);
+  background:rgba(61,146,255,.07);
+  color:#94bff5 !important;
+}
+.sales-stage-order_candidate {
+  border-color:rgba(255,193,78,.22);
+  background:rgba(255,193,78,.07);
+  color:#f0c56e !important;
+}
+.sales-stage-order_placed {
+  border-color:rgba(67,229,137,.24);
+  background:rgba(67,229,137,.075);
+  color:#79edaa !important;
+}
+.sales-stage-cancelled {
+  border-color:rgba(255,93,110,.22);
+  background:rgba(255,93,110,.055);
+  color:#f2a0aa !important;
+}
+.instagram-sales-pipeline-empty {
+  display:grid;
+  gap:5px;
+  padding:16px 10px;
+  border:1px dashed rgba(255,255,255,.07);
+  border-radius:9px;
+  text-align:center;
+}
+.instagram-sales-pipeline-empty strong {
+  color:#d4dfe8;
+  font-size:9px;
+}
+.instagram-sales-pipeline-empty p {
+  max-width:680px;
+  margin:0 auto;
+  color:#778897;
+  font-size:8px;
+  line-height:1.5;
+}
+
+@media (max-width:900px) {
+  .instagram-sales-pipeline-kpis {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+
+@media (max-width:720px) {
+  .instagram-sales-pipeline {
+    padding:10px;
+  }
+  .instagram-sales-pipeline-head {
+    flex-direction:column;
+  }
+  .instagram-sales-pipeline-kpis {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .instagram-sales-conversation-main {
+    flex-direction:column;
+  }
+}
