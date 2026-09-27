@@ -902,3 +902,84 @@ export type AutopilotStatus = {
   latest_run: AutopilotRun | null;
   recent_runs: AutopilotRun[];
 };
+export type AgentCommandPipelineItem = {
+  key: string;
+  label: string;
+  stage: string;
+  status: "waiting" | "running" | "completed" | "skipped" | "failed";
+  attempt: number;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
+  error: string | null;
+};
+
+export type AgentCommandEvent = {
+  id: number;
+  agent_key: string;
+  agent_label: string;
+  event_type: string;
+  title: string;
+  message: string | null;
+  input_summary: Record<string, unknown>;
+  output_summary: Record<string, unknown>;
+  metadata: Record<string, unknown>;
+  occurred_at: string | null;
+};
+
+export type AgentCommandRun = {
+  id: number;
+  uuid: string;
+  status: string;
+  trigger: string;
+  mode: string;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+  duration_ms?: number | null;
+  completed_agents: number;
+  total_agents: number;
+  estimated_cost_usd: number | null;
+};
+
+export type AgentCommandCurrentAgent = {
+  key: string;
+  label: string;
+  status: string;
+  description: string;
+  input_summary: Record<string, unknown>;
+  decision_summary: string | null;
+  output_summary: Record<string, unknown>;
+  handoff_to: string | null;
+  duration_ms: number | null;
+  confidence: unknown;
+  events: AgentCommandEvent[];
+};
+
+export type AgentCommandOverviewItem = {
+  key: string;
+  label: string;
+  status: string;
+  summary: string;
+  handoff_to: string | null;
+};
+
+export type AgentCommandHandoff = {
+  from: string;
+  from_label: string;
+  to: string;
+  to_label: string;
+  message: string | null;
+  occurred_at: string | null;
+};
+
+export type AgentCommandCenterState = {
+  run: AgentCommandRun | null;
+  pipeline: AgentCommandPipelineItem[];
+  events: AgentCommandEvent[];
+  current_agent: AgentCommandCurrentAgent | null;
+  agent_overview: AgentCommandOverviewItem[];
+  handoffs: AgentCommandHandoff[];
+  recent_runs: AgentCommandRun[];
+};
