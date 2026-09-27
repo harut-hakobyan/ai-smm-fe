@@ -1187,6 +1187,66 @@ input:focus, select:focus { border-color: var(--accent); }
   font-size:11px;
 }
 .locked-approval strong { color:var(--accent); }
+.approval-revision-state {
+  display:grid;
+  gap:9px;
+  margin-top:14px;
+  padding:12px;
+  border:1px solid rgba(113,174,255,.2);
+  border-radius:10px;
+  background:rgba(113,174,255,.045);
+}
+.approval-revision-state > div:first-child {
+  display:grid;
+  gap:4px;
+}
+.approval-revision-state strong {
+  color:#dceaff;
+  font-size:12px;
+}
+.approval-revision-state span {
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.4;
+}
+.approval-revision-state.revision-completed {
+  border-color:rgba(141,255,180,.22);
+  background:rgba(141,255,180,.045);
+}
+.approval-revision-state.revision-completed strong {
+  color:var(--accent);
+}
+.approval-revision-state.revision-failed {
+  border-color:rgba(255,142,157,.25);
+  background:rgba(255,142,157,.045);
+}
+.approval-revision-state.revision-failed strong,
+.approval-revision-state.revision-failed p {
+  color:var(--danger);
+}
+.approval-revision-state p {
+  margin:0;
+  font-size:11px;
+  line-height:1.45;
+}
+.approval-revision-meta {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.approval-revision-meta span {
+  padding:4px 7px;
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:999px;
+  background:rgba(255,255,255,.025);
+  font-size:9px;
+}
+@media (max-width:620px) {
+  .approval-revision-state {
+    padding:10px;
+  }
+}
+
 .approval-comment {
   width:100%;
   min-height:74px;
