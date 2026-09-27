@@ -1424,7 +1424,11 @@ export default function DashboardPage() {
   }
 
   async function setConversationSetting(
-    key: "conversation_intelligence_enabled" | "reply_drafts_enabled" | "reply_sending_enabled",
+    key:
+      | "conversation_intelligence_enabled"
+      | "instagram_sales_pipeline_enabled"
+      | "reply_drafts_enabled"
+      | "reply_sending_enabled",
     enabled: boolean,
   ) {
     if (!selectedSlug) return;
@@ -5070,6 +5074,24 @@ export default function DashboardPage() {
               </button>
             </div>
             <div>
+              <span>Instagram sales pipeline</span>
+              <strong>{conversationState?.instagram_sales_pipeline_enabled ? "ON" : "OFF"}</strong>
+              <button
+                onClick={() =>
+                  setConversationSetting(
+                    "instagram_sales_pipeline_enabled",
+                    !conversationState?.instagram_sales_pipeline_enabled,
+                  )
+                }
+                disabled={conversationBusy || !conversationState?.enabled}
+              >
+                {conversationState?.instagram_sales_pipeline_enabled
+                  ? "Disable pipeline"
+                  : "Enable pipeline"}
+              </button>
+              <small>Automatic Lead → Order stages. Manual Sales & Orders stays available.</small>
+            </div>
+            <div>
               <span>Reply drafts</span>
               <strong>{conversationState?.reply_drafts_enabled ? "ON" : "OFF"}</strong>
               <button
@@ -5191,6 +5213,89 @@ export default function DashboardPage() {
             <div><span>Ready to contact</span><strong>{conversationState?.stats.ready_to_contact ?? 0}</strong></div>
           </div>
 
+          <div className="instagram-sales-pipeline">
+            <div className="instagram-sales-pipeline-head">
+              <div>
+                <span>Instagram sales pipeline</span>
+                <strong>Automatic Lead → Order tracking</strong>
+                <small>
+                  Native Instagram labels are preferred when Meta exposes them; otherwise AI classifies the conversation.
+                  Manual orders remain authoritative.
+                </small>
+              </div>
+              <span className={conversationState?.sales_pipeline.enabled ? "sales-pipeline-on" : "sales-pipeline-off"}>
+                {conversationState?.sales_pipeline.enabled ? "ACTIVE" : "OFF"}
+              </span>
+            </div>
+
+            <div className="instagram-sales-pipeline-kpis">
+              <div><span>Leads</span><strong>{conversationState?.sales_pipeline.stats.leads ?? 0}</strong></div>
+              <div><span>High intent</span><strong>{conversationState?.sales_pipeline.stats.high_intent ?? 0}</strong></div>
+              <div><span>Order candidates</span><strong>{conversationState?.sales_pipeline.stats.order_candidates ?? 0}</strong></div>
+              <div><span>Order placed</span><strong>{conversationState?.sales_pipeline.stats.order_placed ?? 0}</strong></div>
+              <div><span>Lead → Order</span><strong>{conversationState?.sales_pipeline.stats.lead_to_order_percent ?? 0}%</strong></div>
+            </div>
+
+            {(conversationState?.sales_pipeline.conversations.length ?? 0) > 0 ? (
+              <div className="instagram-sales-conversations">
+                {conversationState?.sales_pipeline.conversations.slice(0, 12).map((conversation) => (
+                  <div className="instagram-sales-conversation" key={conversation.id}>
+                    <div className="instagram-sales-conversation-main">
+                      <div>
+                        <strong>
+                          {conversation.last_event?.sender_username
+                            ? `@${conversation.last_event.sender_username}`
+                            : `Conversation #${conversation.id}`}
+                        </strong>
+                        <span>
+                          {conversation.event_count} message signal{conversation.event_count === 1 ? "" : "s"}
+                          {conversation.last_activity_at
+                            ? ` · ${new Date(conversation.last_activity_at).toLocaleString()}`
+                            : ""}
+                        </span>
+                      </div>
+                      <span className={`sales-stage-badge sales-stage-${conversation.status}`}>
+                        {conversation.status.replaceAll("_", " ")}
+                      </span>
+                    </div>
+
+                    <div className="instagram-sales-conversation-meta">
+                      <span>
+                        Source: {conversation.status_source === "instagram_native"
+                          ? "Instagram"
+                          : conversation.status_source === "manual_order"
+                            ? "Manual order"
+                            : "AI"}
+                      </span>
+                      <span>{conversation.confidence} confidence</span>
+                      {conversation.social_sales_order_id ? (
+                        <span>Linked order #{conversation.social_sales_order_id}</span>
+                      ) : null}
+                      {conversation.detected_order_amount !== null ? (
+                        <span>
+                          Detected {conversation.detected_order_amount.toLocaleString()}{" "}
+                          {conversation.detected_order_currency || ""}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {conversation.evidence_summary ? (
+                      <p>{conversation.evidence_summary}</p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="instagram-sales-pipeline-empty">
+                <strong>Waiting for Instagram conversation data</strong>
+                <p>
+                  The messages subscription is configured, but no DM/history has reached this tenant yet.
+                  New webhooks and historical reconciliation will populate this automatically when Meta returns conversations.
+                </p>
+              </div>
+            )}
+          </div>
+
           {(conversationState?.top_intents.length ?? 0) > 0 ? (
             <div className="conversation-insights">
               <div>
@@ -5244,11 +5349,25 @@ export default function DashboardPage() {
                     <span>{event.signal.planning_stage.replaceAll("_", " ")}</span>
                     <span>{event.signal.locale.toUpperCase()}</span>
                     <span>{event.signal.confidence} confidence</span>
+                    {event.signal.sales_stage !== "none" ? (
+                      <span className={`sales-stage-badge sales-stage-${event.signal.sales_stage}`}>
+                        {event.signal.sales_stage.replaceAll("_", " ")} · {event.signal.sales_confidence}
+                      </span>
+                    ) : null}
+                    {event.signal.detected_order_amount !== null ? (
+                      <span>
+                        {event.signal.detected_order_amount.toLocaleString()}{" "}
+                        {event.signal.detected_order_currency || ""}
+                      </span>
+                    ) : null}
                     {event.signal.canonical_question ? (
                       <p><strong>Question:</strong> {event.signal.canonical_question}</p>
                     ) : null}
                     {event.signal.content_opportunity ? (
                       <p><strong>Content opportunity:</strong> {event.signal.content_opportunity}</p>
+                    ) : null}
+                    {event.signal.sales_evidence_summary ? (
+                      <p><strong>Sales signal:</strong> {event.signal.sales_evidence_summary}</p>
                     ) : null}
                   </div>
                 ) : null}
