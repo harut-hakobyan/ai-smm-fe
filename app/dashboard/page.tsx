@@ -158,6 +158,33 @@ function compactAgentPayload(value: Record<string, unknown> | null | undefined):
   return text.length > 1400 ? text.slice(0, 1400) + "\n…" : text;
 }
 
+function approvalRevisionIsActive(status: string | null | undefined): boolean {
+  return [
+    "queued",
+    "routing",
+    "routed",
+    "revising_content",
+    "critic_review",
+    "reusing_visual",
+    "revising_visual",
+  ].includes(status ?? "");
+}
+
+function approvalRevisionLabel(status: string | null | undefined): string {
+  return ({
+    queued: "Queued",
+    routing: "Feedback Router",
+    routed: "Routed",
+    revising_content: "Creator",
+    critic_review: "Critic",
+    reusing_visual: "Reusing approved visual",
+    revising_visual: "Visual Creator / Visual Critic",
+    completed: "Returned to Approval",
+    failed: "Revision failed",
+    superseded: "Superseded",
+  } as Record<string, string>)[status ?? ""] ?? "Revision";
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -332,12 +359,7 @@ export default function DashboardPage() {
   }, [selectedSlug, activeSection, commandCenterRunId]);
 
   useEffect(() => {
-    const running = commandCenter?.run?.status;
-    if (
-      !selectedSlug
-      || activeSection !== "command-center"
-      || !["queued", "running"].includes(running ?? "")
-    ) {
+    if (!selectedSlug || activeSection !== "command-center") {
       return;
     }
 
@@ -345,15 +367,34 @@ export default function DashboardPage() {
       loadCommandCenter(commandCenterRunId).catch((caught) =>
         setError(errorMessage(caught)),
       );
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, activeSection, commandCenterRunId]);
+
+  useEffect(() => {
+    const hasActiveRevision = approvalState?.items.some((item) =>
+      approvalRevisionIsActive(item.revision?.status),
+    ) ?? false;
+
+    if (
+      !selectedSlug
+      || activeSection !== "approval"
+      || !hasActiveRevision
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      Promise.all([
+        loadApprovalQueue(),
+        loadVisualAssets(),
+        loadPublisher(),
+      ]).catch((caught) => setError(errorMessage(caught)));
     }, 3000);
 
     return () => window.clearInterval(timer);
-  }, [
-    selectedSlug,
-    activeSection,
-    commandCenterRunId,
-    commandCenter?.run?.status,
-  ]);
+  }, [selectedSlug, activeSection, approvalState]);
 
   useEffect(() => {
     const runStatus = autopilotStatus?.latest_run?.status;
@@ -4530,6 +4571,33 @@ export default function DashboardPage() {
                   </div>
                 ) : null}
 
+                {item.revision ? (
+                  <div className={`approval-revision-status revision-${item.revision.status}`}>
+                    <div>
+                      <strong>{approvalRevisionLabel(item.revision.status)}</strong>
+                      {item.revision.scope ? (
+                        <span className="approval-revision-scope">
+                          {item.revision.scope}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p>
+                      {item.revision.message
+                        || "AI agents are processing the requested changes."}
+                    </p>
+                    {item.revision.revised_draft_version ? (
+                      <small>
+                        Revised draft v{item.revision.revised_draft_version}
+                      </small>
+                    ) : null}
+                    {item.revision.error ? (
+                      <small className="approval-revision-error">
+                        {item.revision.error}
+                      </small>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 <textarea
                   className="approval-comment"
                   value={approvalComments[item.id] ?? ""}
@@ -4540,6 +4608,7 @@ export default function DashboardPage() {
                     }))
                   }
                   maxLength={2000}
+                  disabled={approvalRevisionIsActive(item.revision?.status)}
                   placeholder={
                     item.approval_status === "approved"
                       ? "Optional note, or add a reason before requesting changes/rejecting…"
@@ -4553,6 +4622,7 @@ export default function DashboardPage() {
                     onClick={() => approvalAction(item.id, "approve")}
                     disabled={
                       approvalBusyItem === item.id ||
+                      approvalRevisionIsActive(item.revision?.status) ||
                       !item.draft ||
                       item.draft.status !== "approved" ||
                       !item.recommended_visual ||
@@ -4563,14 +4633,22 @@ export default function DashboardPage() {
                   </button>
                   <button
                     onClick={() => approvalAction(item.id, "request-changes")}
-                    disabled={approvalBusyItem === item.id}
+                    disabled={
+                      approvalBusyItem === item.id
+                      || approvalRevisionIsActive(item.revision?.status)
+                    }
                   >
-                    Request changes
+                    {approvalRevisionIsActive(item.revision?.status)
+                      ? "Revision running…"
+                      : "Request changes"}
                   </button>
                   <button
                     className="approval-reject"
                     onClick={() => approvalAction(item.id, "reject")}
-                    disabled={approvalBusyItem === item.id}
+                    disabled={
+                      approvalBusyItem === item.id
+                      || approvalRevisionIsActive(item.revision?.status)
+                    }
                   >
                     Reject
                   </button>
