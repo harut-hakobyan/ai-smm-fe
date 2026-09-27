@@ -37,6 +37,7 @@ export type Tenant = {
     trend_last_refresh_status: string | null;
     trend_last_refresh_error: string | null;
     conversation_intelligence_enabled: boolean;
+    instagram_sales_pipeline_enabled: boolean;
     reply_drafts_enabled: boolean;
     reply_sending_enabled: boolean;
     approval_mode: string;
@@ -717,6 +718,19 @@ export type ConversationSignal = {
   canonical_question: string | null;
   content_opportunity: string | null;
   confidence: "low" | "medium" | "high";
+  sales_stage:
+    | "none"
+    | "lead"
+    | "high_intent"
+    | "order_candidate"
+    | "order_placed"
+    | "cancelled";
+  sales_confidence: "low" | "medium" | "high";
+  explicit_order: boolean;
+  explicit_cancellation: boolean;
+  detected_order_amount: number | null;
+  detected_order_currency: string | null;
+  sales_evidence_summary: string | null;
 };
 
 export type ConversationReplyDraft = {
@@ -756,8 +770,38 @@ export type ConversationEvent = {
   reply_send: ConversationReplySend | null;
 };
 
+export type InstagramSalesPipelineConversation = {
+  id: number;
+  status:
+    | "new"
+    | "lead"
+    | "high_intent"
+    | "order_candidate"
+    | "order_placed"
+    | "cancelled";
+  status_source: "ai" | "instagram_native" | "manual_order" | string;
+  confidence: "low" | "medium" | "high";
+  native_label: string | null;
+  latest_intent: string | null;
+  latest_planning_stage: string | null;
+  detected_order_amount: number | null;
+  detected_order_currency: string | null;
+  evidence_summary: string | null;
+  event_count: number;
+  social_sales_order_id: number | null;
+  sales_order_status: string | null;
+  last_activity_at: string | null;
+  last_event: {
+    id: number;
+    sender_username: string | null;
+    body: string | null;
+    received_at: string | null;
+  } | null;
+};
+
 export type ConversationIntelligenceState = {
   enabled: boolean;
+  instagram_sales_pipeline_enabled: boolean;
   reply_drafts_enabled: boolean;
   reply_sending: {
     global_enabled: boolean;
@@ -810,12 +854,28 @@ export type ConversationIntelligenceState = {
     count: number;
     confidence: string;
   }>;
+  sales_pipeline: {
+    enabled: boolean;
+    stats: {
+      conversations: number;
+      leads: number;
+      high_intent: number;
+      order_candidates: number;
+      order_placed: number;
+      cancelled: number;
+      lead_to_order_percent: number;
+    };
+    conversations: InstagramSalesPipelineConversation[];
+  };
   recent_events: ConversationEvent[];
   rules: {
     private_inbox_text_encrypted_at_rest: boolean;
     sender_ids_encrypted_at_rest: boolean;
     sender_identity_sent_to_ai: boolean;
     raw_messages_used_by_director: boolean;
+    sales_pipeline_automatic: boolean;
+    ai_order_placed_requires_explicit_high_confidence: boolean;
+    manual_order_overrides_ai_stage: boolean;
     auto_reply: boolean;
     human_send_requires_click: boolean;
     uncertain_sends_auto_retry: boolean;
