@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -98,6 +98,7 @@ const DASHBOARD_NAV = [
   ["media-library", "Media Library", "/dashboard/media-library"],
   ["knowledge", "Knowledge", "/dashboard/knowledge"],
   ["agents", "AI agents", "/dashboard/agents"],
+  ["command-center", "Agent Command Center", "/dashboard/command-center"],
   ["content", "Content", "/dashboard/content"],
   ["calendar", "Calendar", "/dashboard/calendar"],
   ["visuals", "Visuals", "/dashboard/visuals"],
@@ -139,6 +140,24 @@ function formatLocalDateTime(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
 }
 
+function formatAgentDuration(value: number | null | undefined): string {
+  if (value == null) return "—";
+  if (value < 1000) return value + "ms";
+
+  const seconds = Math.round(value / 1000);
+  if (seconds < 60) return seconds + "s";
+
+  const minutes = Math.floor(seconds / 60);
+  return minutes + "m " + (seconds % 60) + "s";
+}
+
+function compactAgentPayload(value: Record<string, unknown> | null | undefined): string {
+  if (!value || Object.keys(value).length === 0) return "No structured data recorded.";
+
+  const text = JSON.stringify(value, null, 2);
+  return text.length > 1400 ? text.slice(0, 1400) + "\n…" : text;
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -157,6 +176,8 @@ export default function DashboardPage() {
   const [autopilotStatus, setAutopilotStatus] = useState<AutopilotStatus | null>(null);
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
+  const [commandCenter, setCommandCenter] = useState<AgentCommandCenterState | null>(null);
+  const [commandCenterRunId, setCommandCenterRunId] = useState<number | null>(null);
   const [trendState, setTrendState] = useState<TrendIntelligenceState | null>(null);
   const [trendScanBusy, setTrendScanBusy] = useState(false);
   const [agentSettingsBusy, setAgentSettingsBusy] = useState<string | null>(null);
@@ -299,6 +320,40 @@ export default function DashboardPage() {
 
     loadTrendIntelligence().catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
+
+  useEffect(() => {
+    if (!selectedSlug || activeSection !== "command-center") {
+      return;
+    }
+
+    loadCommandCenter(commandCenterRunId).catch((caught) =>
+      setError(errorMessage(caught)),
+    );
+  }, [selectedSlug, activeSection, commandCenterRunId]);
+
+  useEffect(() => {
+    const running = commandCenter?.run?.status;
+    if (
+      !selectedSlug
+      || activeSection !== "command-center"
+      || !["queued", "running"].includes(running ?? "")
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadCommandCenter(commandCenterRunId).catch((caught) =>
+        setError(errorMessage(caught)),
+      );
+    }, 3000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    selectedSlug,
+    activeSection,
+    commandCenterRunId,
+    commandCenter?.run?.status,
+  ]);
 
   useEffect(() => {
     const runStatus = autopilotStatus?.latest_run?.status;
@@ -793,6 +848,20 @@ export default function DashboardPage() {
     );
 
     setTrendState(data.data);
+    return data.data;
+  }
+
+  async function loadCommandCenter(runId?: number | null): Promise<AgentCommandCenterState> {
+    if (!selectedSlug) {
+      throw new Error("No workspace selected.");
+    }
+
+    const query = runId ? `?run_id=${runId}` : "";
+    const { data } = await api.get<{ data: AgentCommandCenterState }>(
+      `/api/v1/tenants/${selectedSlug}/agent-command-center${query}`,
+    );
+
+    setCommandCenter(data.data);
     return data.data;
   }
 
@@ -1685,6 +1754,302 @@ export default function DashboardPage() {
         </header>
 
         {error ? <div className="inline-error">{error}</div> : null}
+
+        <section
+          className={`agent-command-center ${activeSection === "command-center" ? "" : "dashboard-section-hidden"}`}
+          id="command-center"
+        >
+          <div className="acc-titlebar">
+            <div>
+              <p className="eyebrow">LIVE AI OPERATIONS</p>
+              <h2>Agent Command Center</h2>
+              <p>See what every AI agent is doing, decided, produced, and handed off.</p>
+            </div>
+            <div className="acc-title-actions">
+              {commandCenterRunId ? (
+                <button
+                  type="button"
+                  className="button ghost"
+                  onClick={() => setCommandCenterRunId(null)}
+                >
+                  Return to live
+                </button>
+              ) : null}
+              <span className={`acc-live-pill acc-${commandCenter?.run?.status ?? "idle"}`}>
+                <i />
+                {commandCenter?.run?.status === "running"
+                  ? "Autopilot Running"
+                  : commandCenter?.run?.status ?? "No active run"}
+              </span>
+            </div>
+          </div>
+
+          <div className="acc-metrics">
+            <article>
+              <span>Current run</span>
+              <strong>
+                {commandCenter?.run ? "#" + commandCenter.run.id : "—"}
+              </strong>
+              <small>
+                {commandCenter?.run?.started_at
+                  ? "Started " + formatLocalDateTime(commandCenter.run.started_at)
+                  : "No run selected"}
+              </small>
+            </article>
+            <article>
+              <span>Estimated cost</span>
+              <strong>
+                {commandCenter?.run?.estimated_cost_usd != null
+                  ? "$" + commandCenter.run.estimated_cost_usd.toFixed(2)
+                  : "—"}
+              </strong>
+              <small>Usage-cost telemetry will appear here when recorded.</small>
+            </article>
+            <article>
+              <span>Completed agents</span>
+              <strong>
+                {commandCenter?.run
+                  ? commandCenter.run.completed_agents + "/" + commandCenter.run.total_agents
+                  : "0/12"}
+              </strong>
+              <div className="acc-progress">
+                <span
+                  style={{
+                    width: commandCenter?.run
+                      ? Math.round(
+                          (commandCenter.run.completed_agents
+                            / Math.max(1, commandCenter.run.total_agents))
+                            * 100,
+                        ) + "%"
+                      : "0%",
+                  }}
+                />
+              </div>
+            </article>
+            <article>
+              <span>Active agent</span>
+              <strong>{commandCenter?.current_agent?.label ?? "Waiting"}</strong>
+              <small>
+                {commandCenter?.current_agent?.status === "running"
+                  ? "Processing now"
+                  : "Latest agent activity"}
+              </small>
+            </article>
+          </div>
+
+          <article className="acc-panel acc-pipeline-panel">
+            <div className="acc-panel-heading">
+              <div>
+                <strong>Agent Pipeline</strong>
+                <small>Live progress through your AI agent team</small>
+              </div>
+              <span>Run {commandCenter?.run ? "#" + commandCenter.run.id : "—"}</span>
+            </div>
+            <div className="acc-pipeline">
+              {commandCenter?.pipeline.map((agent, index) => (
+                <div className="acc-pipeline-node-wrap" key={agent.key}>
+                  <div className={`acc-pipeline-node status-${agent.status}`}>
+                    <div className="acc-agent-orb">
+                      {agent.label.slice(0, 1)}
+                    </div>
+                    <strong>{agent.label}</strong>
+                    <small>{agent.status.replaceAll("_", " ")}</small>
+                  </div>
+                  {index < (commandCenter?.pipeline.length ?? 0) - 1 ? (
+                    <span className={`acc-pipeline-line status-${agent.status}`} />
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <div className="acc-main-grid">
+            <article className="acc-panel acc-activity-panel">
+              <div className="acc-panel-heading">
+                <div>
+                  <strong>Live Agent Activity</strong>
+                  <small>Recorded actions and agent-to-agent handoffs</small>
+                </div>
+                <span>{commandCenter?.events.length ?? 0} events</span>
+              </div>
+              <div className="acc-event-list">
+                {commandCenter?.events.length ? (
+                  commandCenter.events.map((event) => (
+                    <div className="acc-event" key={event.id}>
+                      <time>
+                        {event.occurred_at
+                          ? new Date(event.occurred_at).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              second: "2-digit",
+                            })
+                          : "—"}
+                      </time>
+                      <div className={`acc-event-dot type-${event.event_type}`} />
+                      <div>
+                        <strong>{event.title}</strong>
+                        <span>{event.message || event.agent_label}</span>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="acc-empty">
+                    New Autopilot runs will stream agent activity here.
+                  </div>
+                )}
+              </div>
+            </article>
+
+            <article className="acc-panel acc-current-panel">
+              <div className="acc-panel-heading">
+                <div>
+                  <strong>Current Agent</strong>
+                  <small>Useful decision summary, not hidden chain-of-thought</small>
+                </div>
+                <span className={`acc-status-tag status-${commandCenter?.current_agent?.status ?? "waiting"}`}>
+                  {commandCenter?.current_agent?.status ?? "waiting"}
+                </span>
+              </div>
+
+              {commandCenter?.current_agent ? (
+                <div className="acc-current-agent">
+                  <div className="acc-current-hero">
+                    <div className="acc-agent-orb large">
+                      {commandCenter.current_agent.label.slice(0, 1)}
+                    </div>
+                    <div>
+                      <h3>{commandCenter.current_agent.label}</h3>
+                      <p>{commandCenter.current_agent.description}</p>
+                    </div>
+                  </div>
+
+                  <div className="acc-agent-detail-grid">
+                    <section>
+                      <span>Inputs</span>
+                      <pre>{compactAgentPayload(commandCenter.current_agent.input_summary)}</pre>
+                    </section>
+                    <section>
+                      <span>Decision Summary</span>
+                      <p>
+                        {commandCenter.current_agent.decision_summary
+                          || "This agent has not recorded a decision summary yet."}
+                      </p>
+                    </section>
+                    <section>
+                      <span>Output</span>
+                      <pre>{compactAgentPayload(commandCenter.current_agent.output_summary)}</pre>
+                    </section>
+                    <section>
+                      <span>Handoff</span>
+                      <p>
+                        {commandCenter.current_agent.handoff_to
+                          ? "Sent forward to "
+                            + commandCenter.current_agent.handoff_to.replaceAll("_", " ")
+                          : "No downstream handoff recorded yet."}
+                      </p>
+                    </section>
+                  </div>
+
+                  <div className="acc-current-stats">
+                    <div>
+                      <span>Duration</span>
+                      <strong>
+                        {formatAgentDuration(commandCenter.current_agent.duration_ms)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Confidence</span>
+                      <strong>
+                        {commandCenter.current_agent.confidence != null
+                          ? String(commandCenter.current_agent.confidence)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Events</span>
+                      <strong>{commandCenter.current_agent.events.length}</strong>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="acc-empty">No agent activity has been recorded yet.</div>
+              )}
+            </article>
+          </div>
+
+          <article className="acc-panel">
+            <div className="acc-panel-heading">
+              <div>
+                <strong>Agent Overview</strong>
+                <small>Status and latest output from each agent in this run</small>
+              </div>
+            </div>
+            <div className="acc-agent-overview">
+              {commandCenter?.agent_overview.map((agent) => (
+                <div className={`acc-overview-card status-${agent.status}`} key={agent.key}>
+                  <div>
+                    <strong>{agent.label}</strong>
+                    <span>{agent.status.replaceAll("_", " ")}</span>
+                  </div>
+                  <p>{agent.summary}</p>
+                  <small>
+                    {agent.handoff_to
+                      ? "Sent to " + agent.handoff_to.replaceAll("_", " ")
+                      : "No handoff yet"}
+                  </small>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <div className="acc-bottom-grid">
+            <article className="acc-panel">
+              <div className="acc-panel-heading">
+                <div>
+                  <strong>Handoffs</strong>
+                  <small>How work moved between agents</small>
+                </div>
+              </div>
+              <div className="acc-handoffs">
+                {commandCenter?.handoffs.length ? (
+                  commandCenter.handoffs.map((handoff, index) => (
+                    <div key={handoff.from + handoff.to + index}>
+                      <span>{handoff.from_label}</span>
+                      <b>→</b>
+                      <span>{handoff.to_label}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="acc-empty">No handoffs recorded for this run yet.</div>
+                )}
+              </div>
+            </article>
+
+            <article className="acc-panel">
+              <div className="acc-panel-heading">
+                <div>
+                  <strong>Recent Runs</strong>
+                  <small>Open an earlier run without leaving the Command Center</small>
+                </div>
+              </div>
+              <div className="acc-runs">
+                {commandCenter?.recent_runs.map((run) => (
+                  <button
+                    type="button"
+                    key={run.id}
+                    className={commandCenter?.run?.id === run.id ? "is-active" : ""}
+                    onClick={() => setCommandCenterRunId(run.id)}
+                  >
+                    <span>#{run.id}</span>
+                    <time>{formatLocalDateTime(run.started_at || run.created_at)}</time>
+                    <em className={`status-${run.status}`}>{run.status}</em>
+                    <strong>{run.completed_agents}/{run.total_agents}</strong>
+                  </button>
+                ))}
+              </div>
+            </article>
+          </div>
+        </section>
 
         <section className={`metric-grid ${activeSection === "overview" ? "" : "dashboard-section-hidden"}`} id="overview">
           <article className="metric-card">
