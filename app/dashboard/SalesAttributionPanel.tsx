@@ -38,6 +38,8 @@ type InboundOption = {
   source_kind: "comment" | "dm";
   sender_username: string | null;
   intent: string | null;
+  sales_stage: string | null;
+  sales_confidence: string | null;
   received_at: string | null;
 };
 
@@ -380,6 +382,12 @@ export default function SalesAttributionPanel({
                     {event.source_kind.toUpperCase()}
                     {event.sender_username ? ` · @${event.sender_username}` : ""}
                     {event.intent ? ` · ${event.intent.replaceAll("_", " ")}` : ""}
+                    {event.sales_stage && event.sales_stage !== "none"
+                      ? ` · ${event.sales_stage.replaceAll("_", " ")}`
+                      : ""}
+                    {event.sales_confidence && event.sales_stage && event.sales_stage !== "none"
+                      ? ` · ${event.sales_confidence}`
+                      : ""}
                     {event.received_at ? ` · ${new Date(event.received_at).toLocaleDateString()}` : ""}
                   </option>
                 ))}
