@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
+import SalesAttributionPanel from "./SalesAttributionPanel";
 import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
@@ -107,6 +108,7 @@ const DASHBOARD_NAV = [
   ["approval", "Approval", "/dashboard/approval"],
   ["publisher", "Publisher", "/dashboard/publisher"],
   ["inbox", "Inbox", "/dashboard/inbox"],
+  ["orders", "Sales & Orders", "/dashboard/orders"],
   ["analytics", "Analytics", "/dashboard/analytics"],
   ["connections", "Connections", "/dashboard/connections"],
 ] as const;
@@ -5033,6 +5035,11 @@ export default function DashboardPage() {
           </div>
         </section>
 
+        <SalesAttributionPanel
+          selectedSlug={selectedSlug}
+          active={activeSection === "orders"}
+        />
+
         <section className={`conversation-panel ${activeSection === "inbox" ? "" : "dashboard-section-hidden"}`} id="inbox">
           <div className="conversation-heading">
             <div>
@@ -5245,6 +5252,22 @@ export default function DashboardPage() {
                     ) : null}
                   </div>
                 ) : null}
+
+                <div className="inbox-commerce-row">
+                  <button
+                    className="inbox-order-button"
+                    onClick={() => {
+                      window.sessionStorage.setItem(
+                        "ai-smm-sales-inbound-event",
+                        String(event.id),
+                      );
+                      router.push("/dashboard/orders");
+                    }}
+                  >
+                    Create order from this conversation
+                  </button>
+                  <span>Links this customer interaction to real sales attribution.</span>
+                </div>
 
                 {event.reply_draft ? (
                   <div className={`reply-draft reply-draft-${event.reply_draft.status}`}>
