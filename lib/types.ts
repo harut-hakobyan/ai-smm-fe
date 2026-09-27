@@ -193,6 +193,24 @@ export type InstagramPerformance = {
 };
 
 export type DirectorRecommendation = {
+  revenue_opportunity_id: string;
+  commercial_goal:
+    | "direct_order"
+    | "qualified_dm"
+    | "website_order"
+    | "repeat_order"
+    | "upsell"
+    | "product_discovery"
+    | "brand_support";
+  primary_kpi:
+    | "orders"
+    | "revenue"
+    | "qualified_dms"
+    | "website_conversions"
+    | "repeat_orders"
+    | "purchase_intent"
+    | "engagement_support";
+  offer_angle: string;
   target_audience: string;
   funnel_stage: string;
   content_pillar: string;
@@ -1018,6 +1036,64 @@ export type DirectorAssetRequest = {
   declined_at: string | null;
 };
 
+export type RevenueOpportunity = {
+  id: string;
+  title: string;
+  product_or_offer: string;
+  commercial_goal: string;
+  funnel_stage: string;
+  target_audience: string;
+  sales_score: number;
+  confidence: "low" | "medium" | "high";
+  purchase_intent_score: number;
+  tenant_fit_score: number;
+  market_demand_score: number;
+  seasonality_score: number;
+  media_readiness_score: number;
+  competition_opportunity_score: number;
+  expected_value_class: "low" | "medium" | "high" | "unknown";
+  recommended_formats: string[];
+  offer_angle: string;
+  cta_strategy: string;
+  evidence: string[];
+  assumptions: string[];
+  required_media: Array<{
+    subject: string;
+    asset_type: "image" | "video";
+    min_count: number;
+    rationale: string;
+    match_terms: string[];
+  }>;
+  execution_readiness: "ready" | "waiting_for_asset" | "needs_business_fact" | "experimental";
+  test_type: "exploit" | "explore";
+  rationale: string;
+};
+
+export type RevenueIntelligenceState = {
+  id: number;
+  uuid: string;
+  status: string;
+  confidence: "low" | "medium" | "high" | null;
+  summary: string | null;
+  market_scope: { label?: string; basis?: string };
+  objective: { primary?: string; optimization_rule?: string };
+  funnel_diagnosis: {
+    primary_bottleneck?: string;
+    summary?: string;
+    evidence?: string[];
+  };
+  portfolio_strategy: {
+    exploit_percent?: number;
+    explore_percent?: number;
+    rationale?: string;
+  };
+  opportunities: RevenueOpportunity[];
+  next_measurements: string[];
+  data_gaps: string[];
+  started_at: string | null;
+  completed_at: string | null;
+};
+
 export type AgentCommandCenterState = {
   run: AgentCommandRun | null;
   pipeline: AgentCommandPipelineItem[];
@@ -1025,6 +1101,7 @@ export type AgentCommandCenterState = {
   current_agent: AgentCommandCurrentAgent | null;
   agent_overview: AgentCommandOverviewItem[];
   handoffs: AgentCommandHandoff[];
+  revenue_intelligence: RevenueIntelligenceState | null;
   asset_requests: DirectorAssetRequest[];
   recent_runs: AgentCommandRun[];
 };
