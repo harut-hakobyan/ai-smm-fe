@@ -10,6 +10,7 @@ const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
   trend_intelligence: "Trend Intelligence",
   learning: "Learning",
+  revenue_intelligence: "Revenue Intelligence",
   director: "SMM Director",
   campaign: "Campaign Planner",
   creator_critic: "Creator + Critic",
@@ -24,6 +25,7 @@ const AGENT_STAGES = [
   ["Campaign Planner", "campaign_planner"],
   ["Learning", "learning"],
   ["Trend Intelligence", "trend_intelligence"],
+  ["Revenue Intelligence", "revenue_intelligence"],
   ["Reel Intelligence", "reel_intelligence"],
   ["Conversation Intelligence", "conversation_intelligence"],
   ["Reply Draft Agent", "reply_drafts"],
@@ -1904,7 +1906,7 @@ export default function DashboardPage() {
                       ? commandCenter.run.total_agents
                       : commandCenter.run.completed_agents)
                     + "/" + commandCenter.run.total_agents
-                  : "0/12"}
+                  : "0/13"}
               </strong>
               <div className="acc-progress">
                 <span
@@ -1932,6 +1934,91 @@ export default function DashboardPage() {
               </small>
             </article>
           </div>
+
+          {commandCenter?.revenue_intelligence ? (
+            <article className="acc-panel acc-revenue-panel">
+              <div className="acc-panel-heading">
+                <div>
+                  <strong>Revenue Intelligence</strong>
+                  <small>Commercial opportunity ranking focused on orders and revenue</small>
+                </div>
+                <span>
+                  {commandCenter.revenue_intelligence.confidence
+                    ? commandCenter.revenue_intelligence.confidence + " confidence"
+                    : commandCenter.revenue_intelligence.status}
+                </span>
+              </div>
+
+              <div className="acc-revenue-summary">
+                <section>
+                  <span>Market</span>
+                  <strong>
+                    {commandCenter.revenue_intelligence.market_scope?.label || "Tenant market"}
+                  </strong>
+                </section>
+                <section>
+                  <span>Primary objective</span>
+                  <strong>
+                    {commandCenter.revenue_intelligence.objective?.primary?.replaceAll("_", " ") || "Orders"}
+                  </strong>
+                </section>
+                <section>
+                  <span>Funnel bottleneck</span>
+                  <strong>
+                    {commandCenter.revenue_intelligence.funnel_diagnosis?.primary_bottleneck?.replaceAll("_", " ") || "Unknown"}
+                  </strong>
+                </section>
+                <section>
+                  <span>Portfolio</span>
+                  <strong>
+                    {(commandCenter.revenue_intelligence.portfolio_strategy?.exploit_percent ?? 0)
+                      + "% exploit · "
+                      + (commandCenter.revenue_intelligence.portfolio_strategy?.explore_percent ?? 0)
+                      + "% explore"}
+                  </strong>
+                </section>
+              </div>
+
+              {commandCenter.revenue_intelligence.summary ? (
+                <p className="acc-revenue-brief">
+                  {commandCenter.revenue_intelligence.summary}
+                </p>
+              ) : null}
+
+              <div className="acc-revenue-opportunities">
+                {commandCenter.revenue_intelligence.opportunities.slice(0, 3).map((opportunity) => (
+                  <div className="acc-revenue-opportunity" key={opportunity.id}>
+                    <div className="acc-revenue-opportunity-head">
+                      <div>
+                        <span>{opportunity.test_type.toUpperCase()} · {opportunity.commercial_goal.replaceAll("_", " ")}</span>
+                        <h3>{opportunity.title}</h3>
+                      </div>
+                      <strong>{opportunity.sales_score}</strong>
+                    </div>
+                    <p>{opportunity.rationale}</p>
+                    <div className="acc-revenue-score-grid">
+                      <span>Intent <b>{opportunity.purchase_intent_score}</b></span>
+                      <span>Tenant fit <b>{opportunity.tenant_fit_score}</b></span>
+                      <span>Market <b>{opportunity.market_demand_score}</b></span>
+                      <span>Media <b>{opportunity.media_readiness_score}</b></span>
+                    </div>
+                    <div className="acc-revenue-meta">
+                      <span>{opportunity.execution_readiness.replaceAll("_", " ")}</span>
+                      <span>{opportunity.recommended_formats.join(" · ")}</span>
+                    </div>
+                    <small>{opportunity.offer_angle}</small>
+                  </div>
+                ))}
+              </div>
+
+              {commandCenter.revenue_intelligence.data_gaps?.length ? (
+                <div className="acc-revenue-gaps">
+                  <strong>Data gaps</strong>
+                  <span>{commandCenter.revenue_intelligence.data_gaps.slice(0, 4).join(" · ")}</span>
+                </div>
+              ) : null}
+            </article>
+          ) : null}
 
           {commandCenter?.asset_requests?.length ? (
             <article className="acc-panel acc-asset-requests-panel">
