@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
-import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
+  trend_intelligence: "Trend Intelligence",
   learning: "Learning",
   director: "SMM Director",
   campaign: "Campaign Planner",
@@ -131,6 +132,13 @@ function criticLevelLabel(value: number): string {
   return "Flexible";
 }
 
+function formatLocalDateTime(value: string | null | undefined): string {
+  if (!value) return "Never";
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -149,6 +157,8 @@ export default function DashboardPage() {
   const [autopilotStatus, setAutopilotStatus] = useState<AutopilotStatus | null>(null);
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
+  const [trendState, setTrendState] = useState<TrendIntelligenceState | null>(null);
+  const [trendScanBusy, setTrendScanBusy] = useState(false);
   const [agentSettingsBusy, setAgentSettingsBusy] = useState<string | null>(null);
   const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
   const [criticThresholdDraft, setCriticThresholdDraft] = useState(85);
@@ -282,6 +292,15 @@ export default function DashboardPage() {
   }, [selectedSlug]);
 
   useEffect(() => {
+    if (!selectedSlug) {
+      setTrendState(null);
+      return;
+    }
+
+    loadTrendIntelligence().catch((caught) => setError(errorMessage(caught)));
+  }, [selectedSlug]);
+
+  useEffect(() => {
     const runStatus = autopilotStatus?.latest_run?.status;
 
     if (!selectedSlug || !["queued", "running"].includes(runStatus ?? "")) {
@@ -289,7 +308,10 @@ export default function DashboardPage() {
     }
 
     const timer = window.setInterval(() => {
-      loadAutopilot().catch((caught) => setError(errorMessage(caught)));
+      Promise.all([
+        loadAutopilot(),
+        loadTrendIntelligence(),
+      ]).catch((caught) => setError(errorMessage(caught)));
     }, 4000);
 
     return () => window.clearInterval(timer);
@@ -546,6 +568,7 @@ export default function DashboardPage() {
 
       await Promise.all([
         loadAutopilot().catch(() => undefined),
+        loadTrendIntelligence().catch(() => undefined),
         loadDirector().catch(() => undefined),
         loadConversation().catch(() => undefined),
         loadPublisher().catch(() => undefined),
@@ -637,6 +660,57 @@ export default function DashboardPage() {
     );
   }
 
+  async function setTrendAutoRefresh(enabled: boolean) {
+    await updateTenantSettings(
+      { trend_auto_refresh: enabled },
+      "trend-auto-refresh",
+    );
+
+    setAutopilotMessage(
+      enabled
+        ? "Trend Intelligence Auto refresh enabled. Autopilot refreshes only when saved trends are stale."
+        : "Trend Intelligence Auto refresh disabled. Autopilot will reuse cached valid trend signals until you scan manually.",
+    );
+  }
+
+  async function setTrendRefreshInterval(hours: 3 | 6 | 12 | 24) {
+    await updateTenantSettings(
+      { trend_refresh_interval_hours: hours },
+      "trend-refresh-interval",
+    );
+
+    setAutopilotMessage(`Trend Intelligence refresh interval set to ${hours} hours.`);
+  }
+
+  async function scanTrendsNow() {
+    if (!selectedSlug || trendScanBusy) return;
+
+    setTrendScanBusy(true);
+    setError("");
+
+    try {
+      const { data } = await api.post<{
+        data: {
+          status: string;
+          reason?: string;
+          error?: string;
+          trend_state: TrendIntelligenceState;
+        };
+      }>(`/api/v1/tenants/${selectedSlug}/trend-intelligence/refresh`);
+
+      setTrendState(data.data.trend_state);
+      setAutopilotMessage(
+        data.data.status === "refreshed"
+          ? "Trend scan completed. Fresh signals are ready for Director and Campaign Planner."
+          : data.data.reason || "Trend scan finished using cached signals.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setTrendScanBusy(false);
+    }
+  }
+
   async function setCriticAutoMode(enabled: boolean) {
     await updateTenantSettings(
       { critic_auto_mode: enabled },
@@ -707,6 +781,19 @@ export default function DashboardPage() {
       },
       "all-agents",
     );
+  }
+
+  async function loadTrendIntelligence(): Promise<TrendIntelligenceState> {
+    if (!selectedSlug) {
+      throw new Error("No workspace selected.");
+    }
+
+    const { data } = await api.get<{ data: TrendIntelligenceState }>(
+      `/api/v1/tenants/${selectedSlug}/trend-intelligence`,
+    );
+
+    setTrendState(data.data);
+    return data.data;
   }
 
   async function loadAutopilot(): Promise<AutopilotStatus> {
@@ -2410,6 +2497,12 @@ export default function DashboardPage() {
                               ? "Auto quality policy"
                               : "Custom · minimum " + criticThresholdDraft + "/100"}
                           </small>
+                        ) : stage === "trend_intelligence" ? (
+                          <small>
+                            {details?.settings?.trend_auto_refresh !== false
+                              ? `Auto · ${details?.settings?.trend_refresh_interval_hours ?? 12}h · ${trendState?.stale ? "stale" : "fresh"}`
+                              : "Manual refresh · cached trends"}
+                          </small>
                         ) : null}
                       </div>
 
@@ -2444,7 +2537,125 @@ export default function DashboardPage() {
 
                     {expanded ? (
                       <div className="agent-config-panel">
-                        {stage === "critic" ? (
+                        {stage === "trend_intelligence" ? (
+                          <div className="trend-agent-settings">
+                            <div className="agent-config-heading">
+                              <div>
+                                <strong>Trend Intelligence refresh policy</strong>
+                                <small>
+                                  Autopilot checks trend freshness before Learning and Director. Fresh signals are reused; stale signals are rescanned.
+                                </small>
+                              </div>
+                              <span className="agent-config-cost-hint">
+                                {!switchedOn
+                                  ? "OFF"
+                                  : trendState?.stale
+                                    ? "STALE"
+                                    : "FRESH"}
+                              </span>
+                            </div>
+
+                            <label className="agent-config-toggle">
+                              <input
+                                type="checkbox"
+                                checked={details?.settings?.trend_auto_refresh !== false}
+                                onChange={(event) =>
+                                  void setTrendAutoRefresh(event.target.checked)
+                                }
+                                disabled={!switchedOn || agentSettingsBusy !== null}
+                              />
+                              <span>
+                                <strong>Auto refresh</strong>
+                                <small>
+                                  On by default. Autopilot scans only when the last successful trend refresh is older than the selected interval.
+                                </small>
+                              </span>
+                            </label>
+
+                            <div className={"trend-refresh-options " + (details?.settings?.trend_auto_refresh !== false ? "" : "is-disabled")}>
+                              <div>
+                                <strong>Refresh interval</strong>
+                                <small>Reuse fresh trend signals until this age is reached.</small>
+                              </div>
+                              <div className="trend-interval-buttons">
+                                {([3, 6, 12, 24] as const).map((hours) => (
+                                  <button
+                                    type="button"
+                                    key={hours}
+                                    className={
+                                      (details?.settings?.trend_refresh_interval_hours ?? 12) === hours
+                                        ? "is-active"
+                                        : ""
+                                    }
+                                    onClick={() => void setTrendRefreshInterval(hours)}
+                                    disabled={
+                                      !switchedOn
+                                      || details?.settings?.trend_auto_refresh === false
+                                      || agentSettingsBusy !== null
+                                    }
+                                  >
+                                    {hours}h
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="trend-status-grid">
+                              <div>
+                                <span>Last successful scan</span>
+                                <strong>{formatLocalDateTime(trendState?.last_refreshed_at)}</strong>
+                              </div>
+                              <div>
+                                <span>Next refresh</span>
+                                <strong>
+                                  {details?.settings?.trend_auto_refresh === false
+                                    ? "Manual only"
+                                    : formatLocalDateTime(trendState?.next_refresh_at)}
+                                </strong>
+                              </div>
+                              <div>
+                                <span>Reliable trends</span>
+                                <strong>{trendState?.reliable_count ?? 0}</strong>
+                              </div>
+                              <div>
+                                <span>Provisional</span>
+                                <strong>{trendState?.provisional_count ?? 0}</strong>
+                              </div>
+                            </div>
+
+                            <div className="trend-scan-action">
+                              <div>
+                                <strong>
+                                  {trendState?.last_refresh_status
+                                    ? "Last status · " + trendState.last_refresh_status.replaceAll("_", " ")
+                                    : "No scan recorded yet"}
+                                </strong>
+                                <small>
+                                  {trendState?.last_refresh_error
+                                    || "If a fresh scan fails during Autopilot, cached valid trends are reused and the run continues."}
+                                </small>
+                              </div>
+                              <button
+                                type="button"
+                                className="button ghost"
+                                onClick={() => void scanTrendsNow()}
+                                disabled={!switchedOn || trendScanBusy || agentSettingsBusy !== null}
+                              >
+                                {trendScanBusy ? "Scanning…" : "Scan now"}
+                              </button>
+                            </div>
+
+                            {trendState?.reliable_trends?.length ? (
+                              <div className="trend-topic-list">
+                                {trendState.reliable_trends.slice(0, 5).map((trend, index) => (
+                                  <span key={(trend.topic || "trend") + index}>
+                                    {trend.topic || "Untitled trend"}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : stage === "critic" ? (
                           <div className="critic-agent-settings">
                             <div className="agent-config-heading">
                               <div>

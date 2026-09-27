@@ -30,6 +30,12 @@ export type Tenant = {
     critic_auto_mode: boolean;
     critic_approval_threshold: number;
     critic_max_revisions: number;
+    trend_auto_refresh: boolean;
+    trend_refresh_interval_hours: 3 | 6 | 12 | 24;
+    trend_last_attempted_at: string | null;
+    trend_last_refreshed_at: string | null;
+    trend_last_refresh_status: string | null;
+    trend_last_refresh_error: string | null;
     conversation_intelligence_enabled: boolean;
     reply_drafts_enabled: boolean;
     reply_sending_enabled: boolean;
@@ -792,6 +798,33 @@ export type BusinessKnowledgeState = {
   website: string | null;
 };
 
+
+export type TrendIntelligenceState = {
+  enabled: boolean;
+  auto_refresh: boolean;
+  refresh_interval_hours: 3 | 6 | 12 | 24;
+  last_attempted_at: string | null;
+  last_refreshed_at: string | null;
+  last_refresh_status: string | null;
+  last_refresh_error: string | null;
+  stale: boolean;
+  next_refresh_at: string | null;
+  active_count: number;
+  reliable_count: number;
+  provisional_count: number;
+  reliable_trends: Array<{
+    topic?: string;
+    category?: string;
+    confidence?: string;
+    overall_score?: number;
+  }>;
+  provisional_trends: Array<{
+    topic?: string;
+    category?: string;
+    confidence?: string;
+    overall_score?: number;
+  }>;
+};
 
 export type AutopilotCapabilities = {
   mode: "manual" | "draft" | "approval" | "autopilot";

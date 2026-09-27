@@ -3202,6 +3202,121 @@ input:focus, select:focus { border-color: var(--accent); }
   }
 }
 
+.trend-agent-settings {
+  display:grid;
+  gap:12px;
+  padding-top:14px;
+}
+.trend-refresh-options {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:14px;
+  padding:11px;
+  border:1px solid rgba(126,188,255,.12);
+  border-radius:10px;
+  background:rgba(126,188,255,.025);
+}
+.trend-refresh-options.is-disabled {
+  opacity:.48;
+}
+.trend-refresh-options > div:first-child {
+  display:grid;
+  gap:4px;
+}
+.trend-refresh-options strong,
+.trend-scan-action strong {
+  color:#edf4fb;
+  font-size:11px;
+}
+.trend-refresh-options small,
+.trend-scan-action small {
+  color:var(--muted);
+  font-size:9px;
+  line-height:1.45;
+}
+.trend-interval-buttons {
+  display:flex;
+  gap:6px;
+}
+.trend-interval-buttons button {
+  min-width:42px;
+  height:32px;
+  padding:0 9px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:8px;
+  background:rgba(255,255,255,.025);
+  color:var(--muted);
+  font-size:9px;
+  font-weight:900;
+}
+.trend-interval-buttons button.is-active {
+  border-color:rgba(141,255,180,.28);
+  background:rgba(141,255,180,.08);
+  color:var(--accent);
+}
+.trend-status-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+}
+.trend-status-grid > div {
+  display:grid;
+  gap:5px;
+  min-height:58px;
+  padding:10px;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:9px;
+  background:rgba(255,255,255,.018);
+}
+.trend-status-grid span {
+  color:var(--muted);
+  font-size:8px;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+}
+.trend-status-grid strong {
+  color:#edf4fb;
+  font-size:10px;
+  line-height:1.35;
+}
+.trend-scan-action {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:11px;
+  border-left:2px solid rgba(126,188,255,.45);
+  border-radius:9px;
+  background:rgba(255,255,255,.018);
+}
+.trend-scan-action > div {
+  display:grid;
+  gap:4px;
+}
+.trend-topic-list {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.trend-topic-list span {
+  padding:5px 8px;
+  border:1px solid rgba(141,255,180,.12);
+  border-radius:999px;
+  background:rgba(141,255,180,.035);
+  color:#bcefc9;
+  font-size:8px;
+}
+@media (max-width:760px) {
+  .trend-status-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .trend-refresh-options,
+  .trend-scan-action {
+    flex-direction:column;
+  }
+}
+
 .critic-agent-settings {
   display:grid;
   gap:12px;
