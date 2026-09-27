@@ -4644,11 +4644,141 @@ input:focus, select:focus { border-color: var(--accent); }
   font-size:9px;
   text-align:center;
 }
+.acc-revenue-panel {
+  display:grid;
+  gap:12px;
+  overflow:hidden;
+}
+.acc-revenue-summary {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+}
+.acc-revenue-summary section {
+  display:grid;
+  gap:5px;
+  min-height:66px;
+  padding:10px;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:10px;
+  background:rgba(255,255,255,.018);
+}
+.acc-revenue-summary span,
+.acc-revenue-opportunity-head span {
+  color:#8292a2;
+  font-size:7px;
+  font-weight:800;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+}
+.acc-revenue-summary strong {
+  color:#eef5fb;
+  font-size:10px;
+  text-transform:capitalize;
+}
+.acc-revenue-brief {
+  margin:0;
+  color:#b8c6d2;
+  font-size:9px;
+  line-height:1.5;
+}
+.acc-revenue-opportunities {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;
+}
+.acc-revenue-opportunity {
+  display:grid;
+  align-content:start;
+  gap:9px;
+  padding:11px;
+  border:1px solid rgba(61,146,255,.13);
+  border-radius:11px;
+  background:rgba(61,146,255,.035);
+}
+.acc-revenue-opportunity-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+.acc-revenue-opportunity-head h3 {
+  margin:3px 0 0;
+  color:#edf4fb;
+  font-size:12px;
+  line-height:1.25;
+}
+.acc-revenue-opportunity-head > strong {
+  width:38px;
+  height:38px;
+  flex:0 0 38px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(67,229,137,.22);
+  border-radius:10px;
+  background:rgba(67,229,137,.07);
+  color:#72efa9;
+  font-size:13px;
+}
+.acc-revenue-opportunity > p,
+.acc-revenue-opportunity > small {
+  margin:0;
+  color:#9eafbe;
+  font-size:8px;
+  line-height:1.45;
+}
+.acc-revenue-score-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+}
+.acc-revenue-score-grid span,
+.acc-revenue-meta span {
+  padding:5px 6px;
+  border:1px solid rgba(255,255,255,.05);
+  border-radius:7px;
+  background:rgba(255,255,255,.018);
+  color:#8fa0b0;
+  font-size:7px;
+}
+.acc-revenue-score-grid b {
+  color:#e3edf6;
+  float:right;
+}
+.acc-revenue-meta {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.acc-revenue-meta span {
+  text-transform:capitalize;
+}
+.acc-revenue-gaps {
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  padding:9px 10px;
+  border:1px solid rgba(255,193,78,.12);
+  border-radius:9px;
+  background:rgba(255,193,78,.035);
+}
+.acc-revenue-gaps strong {
+  color:#f1c66c;
+  font-size:8px;
+  white-space:nowrap;
+}
+.acc-revenue-gaps span {
+  color:#a7b2bd;
+  font-size:8px;
+  line-height:1.4;
+}
 @media (max-width:1100px) {
   .acc-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .acc-main-grid,
   .acc-bottom-grid { grid-template-columns:1fr; }
   .acc-agent-overview { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .acc-revenue-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .acc-revenue-opportunities { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 .acc-pipeline-node.acc-state-not-recorded .acc-agent-orb {
   border-style:dashed;
@@ -4704,6 +4834,17 @@ input:focus, select:focus { border-color: var(--accent); }
   .acc-panel {
     padding:11px;
     border-radius:11px;
+  }
+  .acc-revenue-summary,
+  .acc-revenue-opportunities {
+    grid-template-columns:1fr;
+  }
+  .acc-revenue-summary section {
+    min-height:56px;
+  }
+  .acc-revenue-gaps {
+    flex-direction:column;
+    gap:5px;
   }
   .acc-panel-heading {
     align-items:flex-start;
