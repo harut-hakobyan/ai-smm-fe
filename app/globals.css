@@ -4788,3 +4788,77 @@ input:focus, select:focus { border-color: var(--accent); }
     grid-template-columns:1fr;
   }
 }
+
+
+/* Approval AI revision feedback loop */
+.approval-revision-status {
+  display:grid;
+  gap:6px;
+  margin-top:10px;
+  padding:10px 11px;
+  border:1px solid rgba(85,153,255,.18);
+  border-left:3px solid rgba(85,153,255,.65);
+  border-radius:10px;
+  background:rgba(85,153,255,.045);
+}
+.approval-revision-status > div:first-child {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.approval-revision-status strong {
+  color:#dbe9f8;
+  font-size:10px;
+}
+.approval-revision-status p {
+  margin:0;
+  color:#9eafbf;
+  font-size:9px;
+  line-height:1.45;
+}
+.approval-revision-status small {
+  color:#7f91a2;
+  font-size:8px;
+}
+.approval-revision-scope {
+  padding:3px 6px;
+  border:1px solid rgba(85,153,255,.2);
+  border-radius:999px;
+  color:#9fc6ff;
+  font-size:7px;
+  font-weight:800;
+  text-transform:uppercase;
+}
+.approval-revision-status.revision-completed {
+  border-color:rgba(67,229,137,.2);
+  border-left-color:#43e589;
+  background:rgba(67,229,137,.045);
+}
+.approval-revision-status.revision-completed strong {
+  color:#9af0bd;
+}
+.approval-revision-status.revision-failed {
+  border-color:rgba(255,93,110,.22);
+  border-left-color:#ff5d6e;
+  background:rgba(255,93,110,.05);
+}
+.approval-revision-status.revision-failed strong,
+.approval-revision-error {
+  color:#ff9aa6 !important;
+}
+.approval-revision-status.revision-superseded {
+  opacity:.66;
+}
+.approval-comment:disabled {
+  opacity:.6;
+  cursor:not-allowed;
+}
+@media (max-width:720px) {
+  .approval-revision-status {
+    padding:9px;
+  }
+  .approval-revision-status > div:first-child {
+    align-items:flex-start;
+  }
+}
