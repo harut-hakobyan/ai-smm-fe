@@ -24,6 +24,7 @@ export type Tenant = {
   settings?: {
     autopilot_enabled: boolean;
     publishing_enabled: boolean;
+    allow_ai_images: boolean;
     allow_ai_story_images: boolean;
     story_visual_mode: StoryVisualMode;
     conversation_intelligence_enabled: boolean;

@@ -3022,6 +3022,186 @@ input:focus, select:focus { border-color: var(--accent); }
   cursor:not-allowed;
 }
 
+.agent-config-item {
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.05);
+  border-radius:12px;
+  background:rgba(255,255,255,.015);
+}
+.agent-config-item.is-expanded {
+  border-color:rgba(126,188,255,.14);
+  background:rgba(126,188,255,.018);
+}
+.agent-config-item .agent-control-row {
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+.agent-expand-row {
+  cursor:pointer;
+}
+.agent-expand-row:focus-visible {
+  outline:1px solid rgba(126,188,255,.45);
+  outline-offset:-2px;
+}
+.agent-row-main {
+  display:grid;
+  gap:3px;
+}
+.agent-row-main small {
+  color:#9aa7b6;
+  font-size:9px;
+  line-height:1.4;
+}
+.agent-row-actions {
+  display:flex !important;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px !important;
+}
+.agent-expand-button {
+  width:28px;
+  height:28px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:8px;
+  background:rgba(255,255,255,.025);
+  color:var(--muted);
+  font-size:14px;
+  transition:transform .18s ease,border-color .18s ease;
+}
+.agent-expand-button.is-open {
+  transform:rotate(180deg);
+  border-color:rgba(126,188,255,.24);
+  color:#b8d8ff;
+}
+.agent-config-panel {
+  padding:0 14px 14px;
+  border-top:1px solid rgba(255,255,255,.045);
+}
+.visual-agent-settings,
+.agent-config-empty {
+  display:grid;
+  gap:12px;
+  padding-top:14px;
+}
+.agent-config-heading {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:14px;
+}
+.agent-config-heading > div,
+.agent-config-toggle > span,
+.agent-config-empty {
+  display:grid;
+  gap:4px;
+}
+.agent-config-heading strong,
+.agent-config-toggle strong,
+.agent-config-empty strong,
+.agent-config-rule strong,
+.agent-config-mode-note strong {
+  color:#edf4fb;
+  font-size:11px;
+}
+.agent-config-heading small,
+.agent-config-toggle small,
+.agent-config-empty span,
+.agent-config-rule span,
+.agent-config-mode-note span {
+  color:var(--muted);
+  font-size:9px;
+  line-height:1.5;
+}
+.agent-config-cost-hint {
+  flex:0 0 auto;
+  padding:4px 7px;
+  border:1px solid rgba(141,255,180,.18);
+  border-radius:999px;
+  color:#aaf5c0;
+  font-size:8px;
+  font-weight:900;
+  letter-spacing:.08em;
+}
+.agent-config-toggle {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:11px;
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:10px;
+  background:rgba(255,255,255,.02);
+  cursor:pointer;
+}
+.agent-config-toggle input {
+  margin-top:3px;
+}
+.agent-config-subsection {
+  display:grid;
+  gap:10px;
+  padding:11px;
+  border:1px solid rgba(255,207,142,.1);
+  border-radius:10px;
+  background:rgba(255,207,142,.02);
+}
+.agent-config-subsection.is-disabled {
+  opacity:.55;
+}
+.agent-story-mode-options {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.agent-story-mode-options button {
+  display:grid;
+  gap:4px;
+  min-height:58px;
+  padding:10px;
+  text-align:left;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:9px;
+  background:rgba(255,255,255,.025);
+  color:var(--muted);
+}
+.agent-story-mode-options button.is-active {
+  border-color:rgba(255,207,142,.3);
+  background:rgba(255,207,142,.075);
+}
+.agent-story-mode-options button strong {
+  color:#f4dfbf;
+  font-size:10px;
+}
+.agent-story-mode-options button small {
+  color:var(--muted);
+  font-size:8px;
+  line-height:1.4;
+}
+.agent-config-mode-note,
+.agent-config-rule {
+  display:grid;
+  gap:4px;
+  padding:9px 10px;
+  border-radius:9px;
+  background:rgba(255,255,255,.02);
+}
+.agent-config-rule {
+  border-left:2px solid rgba(141,255,180,.4);
+}
+@media (max-width:620px) {
+  .agent-row-actions {
+    flex-direction:column;
+    align-items:flex-end;
+  }
+  .agent-story-mode-options {
+    grid-template-columns:1fr;
+  }
+  .agent-config-heading {
+    flex-direction:column;
+  }
+}
+
 /* Tenant-aware Media Library recognition */
 .media-domain-intelligence {
   display:grid;

@@ -142,6 +142,7 @@ export default function DashboardPage() {
   const [autopilotAction, setAutopilotAction] = useState(false);
   const [autopilotMessage, setAutopilotMessage] = useState("");
   const [agentSettingsBusy, setAgentSettingsBusy] = useState<string | null>(null);
+  const [expandedAgent, setExpandedAgent] = useState<string | null>("visual_creator");
   const [director, setDirector] = useState<DirectorState | null>(null);
   const [draftState, setDraftState] = useState<ContentDraftState | null>(null);
   const [calendarState, setCalendarState] = useState<ContentCalendarState | null>(null);
@@ -550,6 +551,27 @@ export default function DashboardPage() {
     );
   }
 
+  async function setAutopilotVisualAiEnabled(enabled: boolean) {
+    await updateTenantSettings(
+      {
+        allow_ai_images: enabled,
+        ...(enabled
+          ? {}
+          : {
+              allow_ai_story_images: false,
+              story_visual_mode: "smart_real_media",
+            }),
+      },
+      "visual-ai",
+    );
+
+    setAutopilotMessage(
+      enabled
+        ? "Visual Creator AI image editing is enabled. Real Media Library assets are still preferred first."
+        : "Visual Creator AI image editing is disabled. Autopilot will use real Media Library images only and fail safely instead of inventing products.",
+    );
+  }
+
   async function setAutopilotStoryAiEnabled(enabled: boolean) {
     const currentMode = details?.settings?.story_visual_mode;
     const nextMode: StoryVisualMode = enabled
@@ -562,6 +584,7 @@ export default function DashboardPage() {
 
     await updateTenantSettings(
       {
+        allow_ai_images: enabled ? true : details?.settings?.allow_ai_images,
         allow_ai_story_images: enabled,
         story_visual_mode: nextMode,
       },
@@ -578,6 +601,9 @@ export default function DashboardPage() {
   async function setAutopilotStoryVisualMode(mode: StoryVisualMode) {
     await updateTenantSettings(
       {
+        allow_ai_images: mode !== "smart_real_media"
+          ? true
+          : details?.settings?.allow_ai_images,
         allow_ai_story_images: mode !== "smart_real_media",
         story_visual_mode: mode,
       },
@@ -1596,56 +1622,6 @@ export default function DashboardPage() {
                 {autopilotStatus?.capabilities.autopilot_enabled ? "ON" : "OFF"}
               </button>
             </div>
-            <div className="story-ai-render-control">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={details?.settings?.allow_ai_story_images === true}
-                  onChange={(event) =>
-                    void setAutopilotStoryAiEnabled(event.target.checked)
-                  }
-                  disabled={agentSettingsBusy !== null}
-                />
-                <span>
-                  <strong>Allow AI modify Story images</strong>
-                  <small>
-                    Off is the cheapest Smart real media path: real Media Library photo, one low-cost Story copy/layout plan, deterministic local placement/rendering, and no image AI or Visual Critic.
-                  </small>
-                </span>
-              </label>
-
-              {details?.settings?.allow_ai_story_images ? (
-                <div className="story-overlay-options">
-                  {([
-                    ["ai_enhance", "AI Enhance"],
-                    ["ai_full_creative", "AI Full Creative"],
-                  ] as Array<[StoryVisualMode, string]>).map(([value, label]) => (
-                    <button
-                      type="button"
-                      key={value}
-                      className={
-                        details?.settings?.story_visual_mode === value
-                          ? "is-active"
-                          : ""
-                      }
-                      onClick={() => void setAutopilotStoryVisualMode(value)}
-                      disabled={agentSettingsBusy !== null}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              <p>
-                {details?.settings?.allow_ai_story_images
-                  ? details.settings.story_visual_mode === "ai_full_creative"
-                    ? "Full Creative: start from the untouched real source, make one final AI composition, then run at most one AI Visual Critic revision."
-                    : "AI Enhance: use the real source unchanged when it is already suitable; call the image model only when its size/orientation/analysis indicates enhancement is needed."
-                  : "Smart real media: no Story image-generation/edit call, deterministic local placement, and no AI Visual Critic for the untouched real image."}
-              </p>
-            </div>
-
             <div className="autopilot-actions">
               <span className={`run-badge run-${autopilotStatus?.latest_run?.status || "idle"}`}>
                 {autopilotStatus?.latest_run?.status || "idle"}
@@ -2328,28 +2304,187 @@ export default function DashboardPage() {
                 const override = details?.settings?.agent_overrides?.[stage];
                 const switchedOn = override !== false;
                 const busy = agentSettingsBusy === stage || agentSettingsBusy === "all-agents";
+                const expanded = expandedAgent === stage;
+                const aiImagesAllowed = details?.settings?.allow_ai_images !== false;
+                const storyAiAllowed =
+                  aiImagesAllowed
+                  && details?.settings?.allow_ai_story_images === true;
 
                 return (
-                  <div className="agent-row agent-control-row" key={stage}>
-                    <div>
-                      <span>{agent}</span>
-                      <em className={effectiveEnabled ? "agent-ready" : ""}>
-                        {effectiveEnabled
-                          ? "Active"
-                          : switchedOn
-                            ? "On · unavailable by configuration/safety"
-                            : "Switched off"}
-                      </em>
-                    </div>
-                    <button
-                      className={switchedOn ? "agent-switch is-on" : "agent-switch"}
-                      onClick={() => void setAgentEnabled(stage, !switchedOn)}
-                      disabled={busy || (agentSettingsBusy !== null && !busy)}
-                      aria-pressed={switchedOn}
+                  <div
+                    className={"agent-config-item " + (expanded ? "is-expanded" : "")}
+                    key={stage}
+                  >
+                    <div
+                      className="agent-row agent-control-row agent-expand-row"
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={expanded}
+                      onClick={() =>
+                        setExpandedAgent((current) =>
+                          current === stage ? null : stage
+                        )
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setExpandedAgent((current) =>
+                            current === stage ? null : stage
+                          );
+                        }
+                      }}
                     >
-                      <span />
-                      {busy ? "…" : switchedOn ? "ON" : "OFF"}
-                    </button>
+                      <div className="agent-row-main">
+                        <span>{agent}</span>
+                        <em className={effectiveEnabled ? "agent-ready" : ""}>
+                          {effectiveEnabled
+                            ? "Active"
+                            : switchedOn
+                              ? "On · unavailable by configuration/safety"
+                              : "Switched off"}
+                        </em>
+                        {stage === "visual_creator" ? (
+                          <small>
+                            {aiImagesAllowed
+                              ? "Real media first · AI image edits allowed"
+                              : "Real-media-only mode"}
+                          </small>
+                        ) : null}
+                      </div>
+
+                      <div className="agent-row-actions">
+                        <button
+                          type="button"
+                          className={"agent-expand-button " + (expanded ? "is-open" : "")}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setExpandedAgent((current) =>
+                              current === stage ? null : stage
+                            );
+                          }}
+                          aria-label={(expanded ? "Collapse " : "Configure ") + agent}
+                        >
+                          ▾
+                        </button>
+                        <button
+                          className={switchedOn ? "agent-switch is-on" : "agent-switch"}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void setAgentEnabled(stage, !switchedOn);
+                          }}
+                          disabled={busy || (agentSettingsBusy !== null && !busy)}
+                          aria-pressed={switchedOn}
+                        >
+                          <span />
+                          {busy ? "…" : switchedOn ? "ON" : "OFF"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {expanded ? (
+                      <div className="agent-config-panel">
+                        {stage === "visual_creator" ? (
+                          <div className="visual-agent-settings">
+                            <div className="agent-config-heading">
+                              <div>
+                                <strong>Visual Creator configuration</strong>
+                                <small>
+                                  Tenant-wide Autopilot defaults. Inventory grounding remains mandatory in every mode.
+                                </small>
+                              </div>
+                              <span className="agent-config-cost-hint">
+                                {aiImagesAllowed ? "HYBRID" : "CHEAPEST"}
+                              </span>
+                            </div>
+
+                            <label className="agent-config-toggle">
+                              <input
+                                type="checkbox"
+                                checked={aiImagesAllowed}
+                                onChange={(event) =>
+                                  void setAutopilotVisualAiEnabled(event.target.checked)
+                                }
+                                disabled={agentSettingsBusy !== null}
+                              />
+                              <span>
+                                <strong>Allow AI edit / generate images</strong>
+                                <small>
+                                  Off forces Autopilot photos, carousels and Stories to use suitable real Media Library images only. AI image APIs are not called.
+                                </small>
+                              </span>
+                            </label>
+
+                            <div className={"agent-config-subsection " + (aiImagesAllowed ? "" : "is-disabled")}>
+                              <label className="agent-config-toggle">
+                                <input
+                                  type="checkbox"
+                                  checked={storyAiAllowed}
+                                  onChange={(event) =>
+                                    void setAutopilotStoryAiEnabled(event.target.checked)
+                                  }
+                                  disabled={!aiImagesAllowed || agentSettingsBusy !== null}
+                                />
+                                <span>
+                                  <strong>Allow AI modify Story images</strong>
+                                  <small>
+                                    Off uses Smart real media: real source + local crop/layout/rendering, with no Story image-model call.
+                                  </small>
+                                </span>
+                              </label>
+
+                              {storyAiAllowed ? (
+                                <div className="agent-story-mode-options">
+                                  {([
+                                    ["ai_enhance", "AI Enhance", "Edit only weaker source images when needed."],
+                                    ["ai_full_creative", "AI Full Creative", "One premium final AI composition from the real source."],
+                                  ] as Array<[StoryVisualMode, string, string]>).map(
+                                    ([value, label, description]) => (
+                                      <button
+                                        type="button"
+                                        key={value}
+                                        className={
+                                          details?.settings?.story_visual_mode === value
+                                            ? "is-active"
+                                            : ""
+                                        }
+                                        onClick={() =>
+                                          void setAutopilotStoryVisualMode(value)
+                                        }
+                                        disabled={agentSettingsBusy !== null}
+                                      >
+                                        <strong>{label}</strong>
+                                        <small>{description}</small>
+                                      </button>
+                                    )
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="agent-config-mode-note">
+                                  <strong>Smart real media</strong>
+                                  <span>
+                                    Cheapest Story path. Uses real tenant media and deterministic local visual rendering.
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="agent-config-rule">
+                              <strong>Inventory grounding</strong>
+                              <span>
+                                Always on. AI may never invent a product, flower variety, packaging or sellable item that is not grounded in tenant media.
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="agent-config-empty">
+                            <strong>{agent}</strong>
+                            <span>
+                              Use the switch above to enable or disable this agent. Additional agent-specific controls can live here as we add them.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
