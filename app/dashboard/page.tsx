@@ -3699,6 +3699,104 @@ export default function DashboardPage() {
 
             <div className="connection-placeholder">
               <div>
+                <strong>Website</strong>
+                <p className="panel-copy">
+                  {websiteSyncState?.configured
+                    ? "Sync public website pages, useful images, and direct videos into AI SMM."
+                    : "Add the website URL in Business & AI setup to enable website sync."}
+                </p>
+                {websiteSyncState?.website ? (
+                  <a href={websiteSyncState.website} target="_blank" rel="noreferrer">
+                    {websiteSyncState.website}
+                  </a>
+                ) : null}
+              </div>
+
+              <div className="connection-actions">
+                <button
+                  onClick={syncWebsite}
+                  disabled={
+                    !websiteSyncState?.configured ||
+                    websiteSyncBusy ||
+                    ["queued", "running"].includes(websiteSyncState?.last_status ?? "")
+                  }
+                >
+                  {websiteSyncBusy || ["queued", "running"].includes(websiteSyncState?.last_status ?? "")
+                    ? "Syncing website…"
+                    : "Sync website now"}
+                </button>
+                {websiteSyncState?.configured ? (
+                  <label className="media-ai-toggle enabled">
+                    <input
+                      type="checkbox"
+                      checked={websiteSyncState.auto_sync}
+                      disabled={agentSettingsBusy === "website-auto-sync"}
+                      onChange={(event) => void setWebsiteAutoSync(event.target.checked)}
+                    />
+                    Auto sync
+                  </label>
+                ) : null}
+              </div>
+            </div>
+
+            {websiteSyncState?.configured ? (
+              <div className="instagram-sync">
+                <div className="sync-meta">
+                  <span>
+                    Website media: <strong>{websiteSyncState.media_count}</strong>
+                    {" · "}{websiteSyncState.image_count} images
+                    {" · "}{websiteSyncState.video_count} videos
+                  </span>
+                  <span>
+                    Knowledge: <strong>{websiteSyncState.knowledge_candidate_count}</strong> candidate(s)
+                    {" · "}{websiteSyncState.verified_knowledge_count} verified
+                  </span>
+                  <span>
+                    Last sync:{" "}
+                    <strong>
+                      {websiteSyncState.last_synced_at
+                        ? new Date(websiteSyncState.last_synced_at).toLocaleString()
+                        : "Not synced yet"}
+                    </strong>
+                  </span>
+                  <span>
+                    Auto refresh:{" "}
+                    <select
+                      value={websiteSyncState.sync_interval_hours}
+                      disabled={
+                        !websiteSyncState.auto_sync ||
+                        agentSettingsBusy === "website-sync-interval"
+                      }
+                      onChange={(event) =>
+                        void setWebsiteSyncInterval(
+                          Number(event.target.value) as WebsiteSyncState["sync_interval_hours"],
+                        )
+                      }
+                    >
+                      {[3, 6, 12, 24, 48, 72, 168].map((hours) => (
+                        <option value={hours} key={hours}>
+                          {hours === 168 ? "Weekly" : `Every ${hours}h`}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                </div>
+
+                {websiteSyncMessage ? <p className="sync-success">{websiteSyncMessage}</p> : null}
+                {websiteSyncState.last_error ? (
+                  <p className="inline-error">{websiteSyncState.last_error}</p>
+                ) : null}
+
+                <div className="autopilot-notice">
+                  Website photos/videos go to Media Library and use the same AI media analysis as uploads.
+                  Website text is imported as unverified knowledge candidates, so scraped claims are not trusted
+                  until you verify them in Knowledge.
+                </div>
+              </div>
+            ) : null}
+
+            <div className="connection-placeholder">
+              <div>
                 <strong>Instagram</strong>
                 <p className="panel-copy">
                   {instagram
