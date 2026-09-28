@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
 import SalesAttributionPanel from "./SalesAttributionPanel";
+import MarketIntelligencePanel from "./MarketIntelligencePanel";
 import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, WebsiteSyncState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
   trend_intelligence: "Trend Intelligence",
+  market_intelligence: "Market Intelligence",
   learning: "Learning",
   revenue_intelligence: "Revenue Intelligence",
   director: "SMM Director",
@@ -26,6 +28,7 @@ const AGENT_STAGES = [
   ["Campaign Planner", "campaign_planner"],
   ["Learning", "learning"],
   ["Trend Intelligence", "trend_intelligence"],
+  ["Market Intelligence", "market_intelligence"],
   ["Revenue Intelligence", "revenue_intelligence"],
   ["Reel Intelligence", "reel_intelligence"],
   ["Conversation Intelligence", "conversation_intelligence"],
@@ -101,6 +104,7 @@ const DASHBOARD_NAV = [
   ["media-library", "Media Library", "/dashboard/media-library"],
   ["knowledge", "Knowledge", "/dashboard/knowledge"],
   ["agents", "AI agents", "/dashboard/agents"],
+  ["market-intelligence", "Market Intelligence", "/dashboard/market-intelligence"],
   ["command-center", "Agent Command Center", "/dashboard/command-center"],
   ["content", "Content", "/dashboard/content"],
   ["calendar", "Calendar", "/dashboard/calendar"],
@@ -1946,6 +1950,10 @@ export default function DashboardPage() {
 
         {error ? <div className="inline-error">{error}</div> : null}
 
+        {activeSection === "market-intelligence" ? (
+          <MarketIntelligencePanel selectedSlug={selectedSlug} />
+        ) : null}
+
         <section
           className={`agent-command-center ${activeSection === "command-center" ? "" : "dashboard-section-hidden"}`}
           id="command-center"
@@ -2006,7 +2014,7 @@ export default function DashboardPage() {
                       ? commandCenter.run.total_agents
                       : commandCenter.run.completed_agents)
                     + "/" + commandCenter.run.total_agents
-                  : "0/13"}
+                  : "0/14"}
               </strong>
               <div className="acc-progress">
                 <span
