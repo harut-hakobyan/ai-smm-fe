@@ -1,0 +1,597 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import type {
+  PaidGrowthExecutionPackage,
+  PaidGrowthMetaExecution,
+  PaidGrowthMetaExecutionState,
+} from "@/lib/types";
+
+type Props = {
+  selectedSlug: string;
+};
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return "Never";
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
+}
+
+function statusLabel(value: string): string {
+  return value.replaceAll("_", " ");
+}
+
+export default function PaidGrowthMetaExecutionsPanel({
+  selectedSlug,
+}: Props) {
+  const [state, setState] = useState<PaidGrowthMetaExecutionState | null>(null);
+  const [packages, setPackages] = useState<PaidGrowthExecutionPackage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyPackageId, setBusyPackageId] = useState<number | null>(null);
+  const [busyExecutionId, setBusyExecutionId] = useState<number | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    const [executionResponse, packageResponse] = await Promise.all([
+      api.get<{ data: PaidGrowthMetaExecutionState }>(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions`,
+      ),
+      api.get<{ data: PaidGrowthExecutionPackage[] }>(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/execution-packages`,
+      ),
+    ]);
+
+    setState(executionResponse.data.data);
+    setPackages(packageResponse.data.data);
+
+    return executionResponse.data.data;
+  }, [selectedSlug]);
+
+  useEffect(() => {
+    if (!selectedSlug) return;
+
+    setLoading(true);
+    setError("");
+
+    load()
+      .catch((caught) => setError(errorMessage(caught)))
+      .finally(() => setLoading(false));
+  }, [selectedSlug, load]);
+
+  const hasActiveRun = useMemo(
+    () => (state?.executions ?? []).some((item) =>
+      ["queued", "running"].includes(item.status)
+    ),
+    [state?.executions],
+  );
+
+  useEffect(() => {
+    if (!selectedSlug || !hasActiveRun) return;
+
+    const timer = window.setInterval(() => {
+      load()
+        .then((next) => {
+          const newest = next.executions[0];
+
+          if (newest?.status === "completed") {
+            setBusyPackageId(null);
+            setMessage(
+              "Meta objects were created and verified PAUSED. Activation is still unavailable.",
+            );
+          } else if (newest?.status === "rolled_back") {
+            setBusyPackageId(null);
+            setMessage(
+              "Meta creation failed later in the sequence and the created remote objects were rolled back.",
+            );
+          } else if (newest?.status === "failed") {
+            setBusyPackageId(null);
+          }
+        })
+        .catch((caught) => {
+          setBusyPackageId(null);
+          setError(errorMessage(caught));
+        });
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, hasActiveRun, load]);
+
+  const approvedPackages = useMemo(
+    () => packages.filter((item) => item.status === "approved"),
+    [packages],
+  );
+
+  const latestByPackage = useMemo(() => {
+    const map = new Map<number, PaidGrowthMetaExecution>();
+
+    for (const item of state?.executions ?? []) {
+      if (!map.has(item.package_id)) {
+        map.set(item.package_id, item);
+      }
+    }
+
+    return map;
+  }, [state?.executions]);
+
+  const writerReady =
+    state?.execution_enabled === true
+    && state?.paused_write_enabled === true;
+
+  async function syncExecution(item: PaidGrowthMetaExecution) {
+    if (!selectedSlug || busyExecutionId !== null || item.remote_deleted_at) return;
+
+    setBusyExecutionId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: PaidGrowthMetaExecution }>(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/sync`,
+      );
+
+      await load();
+
+      const violations = data.data.remote_status?.violations ?? [];
+
+      setMessage(
+        violations.length
+          ? "Safety monitor found a non-PAUSED Meta object and attempted to restore PAUSED status. Review the audit below."
+          : "Remote Meta status synced. AI-managed delivery objects remain PAUSED.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusyExecutionId(null);
+    }
+  }
+
+  async function emergencyDelete(item: PaidGrowthMetaExecution) {
+    if (!selectedSlug || busyExecutionId !== null || item.remote_deleted_at) return;
+
+    setBusyExecutionId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/remote`,
+        { data: { confirm_uuid: item.uuid } },
+      );
+
+      setDeleteConfirmId(null);
+      await load();
+      setMessage(
+        "Emergency cleanup completed. Known AI-managed Meta objects were deleted remotely. This immutable package remains locked from being executed again.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusyExecutionId(null);
+    }
+  }
+
+  async function createPaused(packageItem: PaidGrowthExecutionPackage) {
+    if (!selectedSlug || busyPackageId !== null || !writerReady) return;
+
+    setBusyPackageId(packageItem.id);
+    setMessage("");
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/execution-packages/${packageItem.id}/create-paused-meta`,
+      );
+
+      await load();
+      setMessage(
+        "PAUSED Meta creation queued. The backend will validate each step, create only PAUSED delivery objects, verify their status, and roll back partial failures.",
+      );
+    } catch (caught) {
+      setBusyPackageId(null);
+      setError(errorMessage(caught));
+    }
+  }
+
+  return (
+    <section className="paid-meta-workspace">
+      <div className="paid-meta-heading">
+        <div>
+          <p className="eyebrow">REMOTE META WRITE GATE</p>
+          <h3>PAUSED Meta Execution</h3>
+          <p>
+            This is the only checkpoint that can write campaign objects to Meta.
+            It creates a single-image campaign, ad set and ad strictly PAUSED,
+            with validate-only checks and rollback. There is no activation action.
+          </p>
+        </div>
+        <span className={writerReady ? "paid-meta-lock is-ready" : "paid-meta-lock"}>
+          {writerReady ? "PAUSED writer enabled" : "Writer locked"}
+        </span>
+      </div>
+
+      <div className="paid-meta-switches">
+        <div>
+          <span>Master execution switch</span>
+          <strong>{state?.execution_enabled ? "ON" : "OFF"}</strong>
+        </div>
+        <div>
+          <span>PAUSED write switch</span>
+          <strong>{state?.paused_write_enabled ? "ON" : "OFF"}</strong>
+        </div>
+        <div>
+          <span>Safety monitor</span>
+          <strong>{state?.paused_safety_monitor_enabled ? "ON" : "OFF"}</strong>
+        </div>
+        <div>
+          <span>Activation</span>
+          <strong>OFF · no endpoint</strong>
+        </div>
+        <div>
+          <span>Real-money activation</span>
+          <strong>OFF</strong>
+        </div>
+      </div>
+
+      {!writerReady ? (
+        <div className="paid-meta-disabled">
+          <strong>Production-safe lock is active.</strong>
+          <span>
+            Both backend flags must be explicitly enabled before even PAUSED
+            Meta objects can be created. Current deployment keeps them OFF.
+          </span>
+        </div>
+      ) : null}
+
+      {message ? (
+        <div className="paid-meta-message" role="status" aria-live="polite">
+          {message}
+        </div>
+      ) : null}
+      {error ? <div className="inline-error">{error}</div> : null}
+
+      <article className="panel paid-meta-package-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">APPROVED EXECUTION PACKAGES</p>
+            <h4>Create PAUSED objects only</h4>
+          </div>
+          <small>{approvedPackages.length} approved package{approvedPackages.length === 1 ? "" : "s"}</small>
+        </div>
+
+        <div className="paid-meta-package-list">
+          {approvedPackages.map((item) => {
+            const latest = latestByPackage.get(item.id);
+            const completed = [
+              "completed",
+              "safety_violation",
+              "remote_deleted",
+              "remote_delete_failed",
+            ].includes(latest?.status ?? "");
+            const running = ["queued", "running"].includes(latest?.status ?? "");
+            const busy = busyPackageId === item.id || running;
+
+            return (
+              <div className="paid-meta-package-row" key={item.id}>
+                <div>
+                  <strong>{item.copy_snapshot.headline || "Approved package"}</strong>
+                  <span>
+                    package v{item.version}
+                    {" · "}
+                    {item.ad_account_id}
+                    {" · "}
+                    {item.currency || "currency"} {item.daily_budget_major ?? "—"}/day
+                  </span>
+                </div>
+
+                <div className="paid-meta-package-actions">
+                  <small>
+                    {latest
+                      ? "Latest: " + statusLabel(latest.status)
+                      : "Never written to Meta"}
+                  </small>
+
+                  <button
+                    type="button"
+                    className="button primary"
+                    disabled={
+                      !writerReady
+                      || busyPackageId !== null
+                      || completed
+                      || running
+                    }
+                    onClick={() => void createPaused(item)}
+                  >
+                    {busy
+                      ? "Creating PAUSED…"
+                      : completed
+                        ? "Already created"
+                        : "Create PAUSED in Meta"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+
+          {!approvedPackages.length ? (
+            <div className="paid-meta-empty-inline">
+              Approve a final execution package before Meta creation is available.
+            </div>
+          ) : null}
+        </div>
+      </article>
+
+      <div className="paid-meta-execution-list">
+        {(state?.executions ?? []).map((item) => {
+          const rollbackRows = Object.entries(item.rollback ?? {});
+          const isSuccess = item.status === "completed";
+          const isRolledBack = item.status === "rolled_back";
+
+          return (
+            <article className="paid-meta-execution-card" key={item.id}>
+              <div className="paid-meta-execution-head">
+                <div>
+                  <span className="paid-meta-run-id">#{item.id}</span>
+                  <div>
+                    <strong>Meta PAUSED execution</strong>
+                    <small>
+                      package {item.package_uuid || item.package_id}
+                      {" · Graph "}
+                      {item.graph_version}
+                      {" · "}
+                      {formatDate(item.created_at)}
+                    </small>
+                  </div>
+                </div>
+
+                <span
+                  className={
+                    "paid-meta-run-status status-" + item.status
+                  }
+                >
+                  {statusLabel(item.status)}
+                </span>
+              </div>
+
+              <div className="paid-meta-remote-grid">
+                <div>
+                  <span>Image hash</span>
+                  <strong>{item.image_hash || "Not uploaded"}</strong>
+                </div>
+                <div>
+                  <span>Campaign</span>
+                  <strong>{item.campaign_id || "Not created"}</strong>
+                </div>
+                <div>
+                  <span>Ad set</span>
+                  <strong>{item.adset_id || "Not created"}</strong>
+                </div>
+                <div>
+                  <span>Creative</span>
+                  <strong>{item.creative_id || "Not created"}</strong>
+                </div>
+                <div>
+                  <span>Ad</span>
+                  <strong>{item.ad_id || "Not created"}</strong>
+                </div>
+              </div>
+
+              {isSuccess ? (
+                <div className="paid-meta-success">
+                  <strong>Remote delivery objects verified PAUSED</strong>
+                  <span>
+                    Campaign, ad set and ad were read back from Meta and confirmed
+                    PAUSED. There is still no activation action in AI SMM.
+                  </span>
+                </div>
+              ) : null}
+
+              {isRolledBack ? (
+                <div className="paid-meta-rollback-summary">
+                  <strong>Partial Meta creation rolled back</strong>
+                  <span>
+                    The executor deleted remote objects it had already created after
+                    a later step failed.
+                  </span>
+                </div>
+              ) : null}
+
+              {item.error ? (
+                <div className="inline-error">{item.error}</div>
+              ) : null}
+
+              {rollbackRows.length ? (
+                <details className="paid-meta-details">
+                  <summary>Rollback audit</summary>
+                  <div className="paid-meta-rollback-list">
+                    {rollbackRows.map(([name, row]) => (
+                      <span
+                        key={name}
+                        className={row.success ? "is-success" : ""}
+                      >
+                        {name}:{" "}
+                        {row.attempted
+                          ? row.success
+                            ? "deleted"
+                            : "delete failed"
+                          : "not created"}
+                      </span>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
+
+              <details className="paid-meta-details">
+                <summary>Preflight / response audit</summary>
+                <div className="paid-meta-audit-grid">
+                  <div>
+                    <span>validate_only</span>
+                    <pre>{JSON.stringify(item.preflight ?? {}, null, 2)}</pre>
+                  </div>
+                  <div>
+                    <span>Meta responses</span>
+                    <pre>{JSON.stringify(item.responses ?? {}, null, 2)}</pre>
+                  </div>
+                </div>
+              </details>
+
+              {item.last_remote_synced_at ? (
+                <div className="paid-meta-monitor-summary">
+                  <div>
+                    <span>Last remote sync</span>
+                    <strong>{formatDate(item.last_remote_synced_at)}</strong>
+                  </div>
+                  <div>
+                    <span>Safety incident</span>
+                    <strong>
+                      {item.safety_violation_at
+                        ? formatDate(item.safety_violation_at)
+                        : "None"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Safe after sync</span>
+                    <strong>
+                      {item.remote_status?.safe_after_sync === false
+                        ? "NO"
+                        : item.remote_status?.safe_after_sync === true
+                          ? "YES"
+                          : "Unknown"}
+                    </strong>
+                  </div>
+                </div>
+              ) : null}
+
+              {(item.remote_status?.violations ?? []).length ? (
+                <div className="paid-meta-safety-incident">
+                  <strong>Automatic PAUSED safety correction</strong>
+                  <span>
+                    Detected: {(item.remote_status.violations ?? [])
+                      .map(statusLabel)
+                      .join(", ")}. The monitor attempted to set those objects back to PAUSED.
+                  </span>
+                </div>
+              ) : null}
+
+              {Object.keys(item.remote_status ?? {}).length ? (
+                <details className="paid-meta-details">
+                  <summary>Remote PAUSED monitor audit</summary>
+                  <pre className="paid-meta-single-pre">
+                    {JSON.stringify(item.remote_status, null, 2)}
+                  </pre>
+                </details>
+              ) : null}
+
+              {item.remote_deleted_at ? (
+                <div className="paid-meta-remote-deleted">
+                  <strong>Remote objects emergency-deleted</strong>
+                  <span>{formatDate(item.remote_deleted_at)}</span>
+                </div>
+              ) : null}
+
+              {Object.keys(item.remote_delete_audit ?? {}).length ? (
+                <details className="paid-meta-details">
+                  <summary>Emergency delete audit</summary>
+                  <pre className="paid-meta-single-pre">
+                    {JSON.stringify(item.remote_delete_audit, null, 2)}
+                  </pre>
+                </details>
+              ) : null}
+
+              {["completed", "safety_violation", "remote_delete_failed"].includes(item.status)
+                && !item.remote_deleted_at ? (
+                <div className="paid-meta-safety-actions">
+                  <button
+                    type="button"
+                    className="button ghost"
+                    disabled={
+                      busyExecutionId !== null
+                      || state?.paused_safety_monitor_enabled !== true
+                    }
+                    onClick={() => void syncExecution(item)}
+                  >
+                    {busyExecutionId === item.id
+                      ? "Checking Meta…"
+                      : "Sync remote PAUSED status"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="button ghost"
+                    disabled={busyExecutionId !== null}
+                    onClick={() => {
+                      setDeleteConfirmId((current) =>
+                        current === item.id ? null : item.id
+                      );
+                    }}
+                  >
+                    Emergency delete remote objects
+                  </button>
+                </div>
+              ) : null}
+
+              {deleteConfirmId === item.id && !item.remote_deleted_at ? (
+                <div className="paid-meta-delete-confirm">
+                  <strong>Confirm destructive remote cleanup</strong>
+                  <span>
+                    This deletes the known ad, creative, ad set and campaign created
+                    by execution {item.uuid}. It does not enable any new ad.
+                  </span>
+                  <div>
+                    <button
+                      type="button"
+                      className="button ghost"
+                      disabled={busyExecutionId !== null}
+                      onClick={() => setDeleteConfirmId(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={busyExecutionId !== null}
+                      onClick={() => void emergencyDelete(item)}
+                    >
+                      {busyExecutionId === item.id
+                        ? "Deleting remotely…"
+                        : "Confirm emergency delete"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="paid-meta-hard-lock">
+                <strong>Activation unavailable</strong>
+                <span>
+                  This record can only represent PAUSED creation or rollback.
+                  No button or API route in this checkpoint can set campaign,
+                  ad set or ad status to ACTIVE.
+                </span>
+              </div>
+            </article>
+          );
+        })}
+
+        {!loading && !(state?.executions ?? []).length ? (
+          <article className="panel paid-meta-empty">
+            <strong>No Meta write attempts yet</strong>
+            <p>
+              This is expected while the production PAUSED writer switches are OFF.
+              Your planning, Meta verification and approvals continue to work without
+              making any remote campaign changes.
+            </p>
+          </article>
+        ) : null}
+
+        {loading ? (
+          <article className="panel paid-meta-empty">
+            Loading PAUSED Meta execution audit…
+          </article>
+        ) : null}
+      </div>
+    </section>
+  );
+}

@@ -36,6 +36,15 @@ export type Tenant = {
     trend_last_refreshed_at: string | null;
     trend_last_refresh_status: string | null;
     trend_last_refresh_error: string | null;
+    market_auto_refresh: boolean;
+    market_refresh_interval_hours: 6 | 12 | 24 | 48 | 72 | 168;
+    market_country: string | null;
+    market_region: string | null;
+    market_city: string | null;
+    market_last_attempted_at: string | null;
+    market_last_refreshed_at: string | null;
+    market_last_refresh_status: string | null;
+    market_last_refresh_error: string | null;
     website_auto_sync: boolean;
     website_sync_interval_hours: 3 | 6 | 12 | 24 | 48 | 72 | 168;
     website_last_attempted_at: string | null;
@@ -974,6 +983,557 @@ export type TrendIntelligenceState = {
     confidence?: string;
     overall_score?: number;
   }>;
+};
+
+export type MarketIntelligenceOpportunity = {
+  id: number;
+  uuid: string;
+  type: "sell_now" | "test_existing" | "market_gap" | "watch";
+  product_key: string | null;
+  product_name: string | null;
+  commercial_goal: string | null;
+  scores: {
+    demand: number | null;
+    competition: number | null;
+    product_fit: number | null;
+    timing: number | null;
+    opportunity: number | null;
+  };
+  confidence: number | null;
+  audience_hypothesis: string | null;
+  offer_hypothesis: string | null;
+  creative_hypothesis: string | null;
+  recommended_action: string | null;
+  evidence: Array<{
+    source_id?: number;
+    url?: string;
+    title?: string | null;
+    domain?: string | null;
+  }>;
+  constraints: {
+    tenant_product_match?: boolean;
+    declared_tenant_product_match?: boolean;
+    ad_eligible?: boolean;
+    requires_verified_product?: boolean;
+    requires_real_media?: boolean;
+    do_not_invent_price_offer_stock_or_delivery?: boolean;
+    product_match_basis?: string | null;
+  };
+  valid_until: string | null;
+};
+
+export type MarketIntelligenceState = {
+  enabled: boolean;
+  model: string;
+  policy: {
+    auto_refresh: boolean;
+    refresh_interval_hours: 6 | 12 | 24 | 48 | 72 | 168;
+    country: string | null;
+    region: string | null;
+    city: string | null;
+    last_attempted_at: string | null;
+    last_refreshed_at: string | null;
+    last_refresh_status: string | null;
+    last_refresh_error: string | null;
+  };
+  latest_run: {
+    id: number;
+    uuid: string;
+    status: string;
+    trigger: string;
+    market: {
+      country: string | null;
+      region: string | null;
+      city: string | null;
+      industry: string | null;
+      category: string | null;
+    };
+    counts: {
+      sources: number;
+      signals: number;
+      opportunities: number;
+    };
+    confidence: number | null;
+    summary: {
+      summary?: string;
+      market_state?: {
+        demand_direction?: string;
+        competition_level?: string;
+        commercial_note?: string;
+      };
+      data_gaps?: string[];
+      search_queries?: string[];
+      scoring?: Record<string, unknown>;
+    };
+    error: string | null;
+    started_at: string | null;
+    completed_at: string | null;
+    sources: Array<{
+      id: number;
+      type: string;
+      name: string | null;
+      url: string;
+      title: string | null;
+      published_at: string | null;
+      observed_at: string | null;
+      credibility_score: number | null;
+    }>;
+    signals: Array<{
+      id: number;
+      type: string;
+      subject_key: string | null;
+      title: string;
+      direction: string;
+      score: number | null;
+      confidence: number | null;
+      insight: string | null;
+      evidence_source_ids: number[];
+      expires_at: string | null;
+    }>;
+    opportunities: MarketIntelligenceOpportunity[];
+  } | null;
+};
+
+export type MetaAdsAccount = {
+  id: string;
+  account_id?: string | null;
+  name: string | null;
+  account_status?: number | null;
+  currency: string | null;
+  timezone_name: string | null;
+  timezone_offset_hours_utc?: number | null;
+  disable_reason?: number | null;
+};
+
+export type MetaAdsConnectionState = {
+  configured: boolean;
+  connected: boolean;
+  status:
+    | "disconnected"
+    | "active"
+    | "account_selection_required"
+    | "permission_incomplete"
+    | "no_ad_accounts"
+    | "error"
+    | string;
+  meta_user: {
+    id: string | null;
+    name: string | null;
+  } | null;
+  requested_scopes: string[];
+  permissions: Record<string, string>;
+  available_ad_accounts: MetaAdsAccount[];
+  selected_ad_account: MetaAdsAccount | null;
+  execution_assets: {
+    available_pages: Array<{
+      id: string;
+      name: string | null;
+      tasks?: string[];
+      can_advertise?: boolean;
+      instagram_actor?: {
+        id: string;
+        username: string | null;
+      } | null;
+    }>;
+    selected_page: {
+      id: string;
+      name: string | null;
+      instagram_actor: {
+        id: string;
+        username: string | null;
+      } | null;
+    } | null;
+    available_pixels: Array<{
+      id: string;
+      name: string | null;
+      last_fired_time?: string | null;
+    }>;
+    selected_pixel: {
+      id: string;
+      name: string | null;
+    } | null;
+    capabilities: {
+      page_discovery_ready?: boolean;
+      pages_visible?: boolean;
+      advertisable_page_ready?: boolean;
+      instagram_actor_visible?: boolean;
+      pixel_discovery_ready?: boolean;
+      pixels_visible?: boolean;
+      page_actor_ready?: boolean;
+      instagram_actor_ready?: boolean;
+      pixel_ready?: boolean;
+      planning_only?: boolean;
+      execution_allowed?: boolean;
+    };
+    last_verified_at: string | null;
+  };
+  capabilities: {
+    token_valid?: boolean;
+    ads_management?: boolean;
+    ads_read?: boolean;
+    business_management?: boolean;
+    ad_accounts_visible?: boolean;
+    required_permissions_ready?: boolean;
+    account_selected?: boolean;
+    planning_only?: boolean;
+    execution_allowed?: boolean;
+  };
+  diagnostics: {
+    missing_required_permissions?: string[];
+    requested_scopes?: string[];
+    ad_accounts_count?: number;
+    graph_version?: string;
+    verified_at?: string;
+  };
+  token_expires_at: string | null;
+  connected_at: string | null;
+  last_verified_at: string | null;
+  last_error: string | null;
+};
+
+export type PaidGrowthMetaExecution = {
+  id: number;
+  uuid: string;
+  status: "queued" | "running" | "completed" | "rolled_back" | "failed" | string;
+  mode: "paused_create" | string;
+  package_id: number;
+  package_uuid: string | null;
+  graph_version: string;
+  ad_account_id: string;
+  source_asset_id: string | null;
+  image_hash: string | null;
+  campaign_id: string | null;
+  adset_id: string | null;
+  creative_id: string | null;
+  ad_id: string | null;
+  preflight: Record<string, unknown>;
+  responses: Record<string, unknown>;
+  remote_status: {
+    before?: Record<string, {
+      id?: string | null;
+      exists?: boolean | null;
+      status?: string | null;
+      effective_status?: string | null;
+      http_status?: number;
+      error?: string;
+    }>;
+    violations?: string[];
+    auto_repause?: Record<string, {
+      success?: boolean;
+      http_status?: number;
+      response?: Record<string, unknown>;
+    }>;
+    after?: Record<string, {
+      id?: string | null;
+      exists?: boolean | null;
+      status?: string | null;
+      effective_status?: string | null;
+      http_status?: number;
+      error?: string;
+    }>;
+    safe_after_sync?: boolean;
+    synced_at?: string;
+  };
+  last_remote_synced_at: string | null;
+  safety_violation_at: string | null;
+  remote_deleted_at: string | null;
+  remote_delete_audit: {
+    objects?: Record<string, {
+      attempted?: boolean;
+      success?: boolean;
+      reason?: string;
+      http_status?: number;
+      error?: string;
+    }>;
+    success?: boolean;
+    requested_by_user_id?: number;
+    attempted_at?: string;
+  };
+  rollback: Record<string, {
+    attempted?: boolean;
+    success?: boolean;
+    http_status?: number;
+    error?: string;
+    response?: Record<string, unknown>;
+  }>;
+  safety_snapshot: Record<string, boolean | number | string | null>;
+  error: string | null;
+  created_by: { id: number; name: string } | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+};
+
+export type PaidGrowthMetaExecutionState = {
+  execution_enabled: boolean;
+  paused_write_enabled: boolean;
+  paused_safety_monitor_enabled: boolean;
+  activation_allowed: false;
+  real_money_activation_allowed: false;
+  executions: PaidGrowthMetaExecution[];
+};
+
+export type PaidGrowthExecutionPackage = {
+  id: number;
+  uuid: string;
+  status: "draft" | "approved" | "rejected" | string;
+  version: number;
+  draft_id: number;
+  draft_uuid: string | null;
+  graph_version: string;
+  ad_account_id: string;
+  page_id: string;
+  instagram_actor_id: string | null;
+  pixel_id: string | null;
+  currency: string | null;
+  daily_budget_major: string | number | null;
+  daily_budget_minor: number | null;
+  copy_snapshot: {
+    primary_text?: string;
+    headline?: string;
+    description?: string;
+    cta?: string;
+    proof_points?: string[];
+    claims_guardrail_notes?: string[];
+    source?: string;
+    copy_requires_human_approval?: boolean;
+  };
+  campaign_payload: Record<string, unknown>;
+  adset_payload: Record<string, unknown>;
+  creative_payload: Record<string, unknown>;
+  ad_payload: Record<string, unknown>;
+  readiness: {
+    strategy_draft_approved?: boolean;
+    meta_connection_ready?: boolean;
+    ad_account_ready?: boolean;
+    page_actor_ready?: boolean;
+    instagram_actor_ready?: boolean;
+    pixel_ready?: boolean;
+    budget_currency_matches?: boolean;
+    budget_minor_units_resolved?: boolean;
+    country_targeting_ready?: boolean;
+    copy_generated?: boolean;
+    real_media_snapshot_ready?: boolean;
+    media_upload_to_meta_pending?: boolean;
+    meta_validate_only_pending?: boolean;
+    execution_package_approved?: boolean;
+    paused_object_creation_ready?: boolean;
+    activation_allowed?: boolean;
+    real_money_execution_allowed?: boolean;
+  };
+  safety_constraints: Record<string, boolean>;
+  created_by: { id: number; name: string } | null;
+  approved_by: { id: number; name: string } | null;
+  approved_at: string | null;
+  rejected_by: { id: number; name: string } | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+};
+
+export type PaidGrowthAdDraft = {
+  id: number;
+  uuid: string;
+  status: "draft" | "approved" | "rejected" | string;
+  version: number;
+  plan_id: number;
+  plan_item_id: number;
+  product_name: string | null;
+  audience_type: string | null;
+  objective_intent: string;
+  destination: string;
+  currency: string | null;
+  daily_budget: string | number | null;
+  selected_ad_account_id: string | null;
+  commercial_snapshot: {
+    product_key?: string | null;
+    product_name?: string | null;
+    verified_product_id?: number | null;
+    commercial_goal?: string | null;
+    primary_kpi?: string | null;
+    revenue_opportunity_id?: string | null;
+    market_opportunity_uuid?: string | null;
+    priority_score?: number | null;
+    confidence?: number | null;
+    plan_uuid?: string | null;
+    plan_item_id?: number | null;
+  };
+  targeting_snapshot: {
+    audience_type?: string | null;
+    audience_hypothesis?: string | null;
+    geography?: {
+      country?: string;
+      region?: string;
+      city?: string;
+    };
+    exclusions?: string[];
+    commercial_segment_only?: boolean;
+    named_person_targeting_forbidden?: boolean;
+    sensitive_traits_forbidden?: boolean;
+    required_capability?: string | null;
+  };
+  creative_snapshot: {
+    source_asset_ids?: number[];
+    requested_source_asset_ids?: number[];
+    creative_direction?: string | null;
+    product_name?: string | null;
+    assets?: Array<{
+      id?: number;
+      uuid?: string;
+      asset_type?: string;
+      title?: string | null;
+      orientation?: string | null;
+      summary?: string | null;
+      domain_summary?: string | null;
+      profile_confidence?: string | null;
+    }>;
+    real_media_only?: boolean;
+  };
+  meta_payload_preview: {
+    api_call_allowed?: boolean;
+    campaign?: Record<string, unknown>;
+    ad_set?: Record<string, unknown>;
+    creative?: Record<string, unknown>;
+    missing_execution_resolution?: string[];
+  };
+  readiness: {
+    meta_account_verified?: boolean;
+    verified_product?: boolean;
+    real_tenant_media?: boolean;
+    budget_guardrail_ready?: boolean;
+    commercial_audience_only?: boolean;
+    sensitive_targeting_forbidden?: boolean;
+    audience_capability_ready?: boolean;
+    audience_capability_required?: string | null;
+    creative_actor_ready?: boolean;
+    creative_actor_required?: string | null;
+    destination_capability_ready?: boolean;
+    destination_capability_required?: string | null;
+    human_approval?: boolean;
+    approval_locked?: boolean;
+    execution_build_ready?: boolean;
+    real_money_execution_allowed?: boolean;
+  };
+  safety_constraints: Record<string, boolean>;
+  created_by: { id: number; name: string } | null;
+  approved_by: { id: number; name: string } | null;
+  approved_at: string | null;
+  rejected_by: { id: number; name: string } | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+};
+
+export type PaidGrowthPlanItem = {
+  id: number;
+  sequence: number;
+  market_opportunity_uuid: string | null;
+  revenue_opportunity_id: string | null;
+  product_key: string | null;
+  product_name: string;
+  commercial_goal: string;
+  primary_kpi: string;
+  audience_type:
+    | "broad_acquisition"
+    | "warm_engagement"
+    | "website_retargeting"
+    | "customer_repeat"
+    | "customer_seed_expansion";
+  audience_hypothesis: string;
+  audience_constraints: {
+    commercial_segment_only?: boolean;
+    sensitive_traits_forbidden?: boolean;
+    named_person_targeting_forbidden?: boolean;
+    requirements?: {
+      external_capability_required?: boolean;
+      capability?: string | null;
+    };
+    geography?: {
+      country?: string;
+      region?: string;
+      city?: string;
+    };
+    exclusions?: string[];
+  };
+  creative_asset_ids: number[];
+  creative_direction: string;
+  destination: "website" | "instagram_dm" | "landing_page";
+  optimization_goal:
+    | "purchase"
+    | "conversion"
+    | "qualified_lead"
+    | "messaging_conversation";
+  suggested_daily_budget: string | number | null;
+  budget_share_percent: number | null;
+  priority_score: number;
+  confidence: number;
+  readiness:
+    | "planning_only"
+    | "waiting_for_asset"
+    | "needs_meta_capability";
+  evidence: string[];
+  assumptions: string[];
+  safety_constraints: Record<string, boolean>;
+};
+
+export type PaidGrowthState = {
+  enabled: boolean;
+  execution_mode: "planning_only";
+  real_money_execution_allowed: false;
+  meta_ads_connection: {
+    configured: boolean;
+    connected: boolean;
+    status: string;
+    selected_ad_account: {
+      id: string;
+      name: string | null;
+      currency: string | null;
+      timezone_name: string | null;
+    } | null;
+    required_permissions_ready: boolean;
+    execution_allowed: false;
+    reason: string | null;
+  };
+  model: string;
+  latest_run: {
+    id: number;
+    uuid: string;
+    status: "queued" | "running" | "completed" | "failed" | string;
+    trigger: string;
+    request: {
+      daily_test_budget?: number | null;
+      currency?: string | null;
+      max_items?: number | null;
+      execution_mode?: string;
+    };
+    result: {
+      plan_uuid?: string;
+      items?: number;
+      summary?: string | null;
+      confidence?: number | null;
+      execution_mode?: string;
+    };
+    error: string | null;
+    started_at: string | null;
+    completed_at: string | null;
+  } | null;
+  active_plan: {
+    id: number;
+    uuid: string;
+    status: string;
+    execution_mode: "planning_only";
+    objective: string;
+    currency: string | null;
+    suggested_daily_test_budget: string | number | null;
+    max_daily_budget_guardrail: string | number | null;
+    confidence: number | null;
+    summary: string | null;
+    rules: Record<string, boolean>;
+    planned_at: string | null;
+    items: PaidGrowthPlanItem[];
+  } | null;
 };
 
 export type AutopilotCapabilities = {
