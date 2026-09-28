@@ -8012,3 +8012,26 @@ input:focus, select:focus { border-color: var(--accent); }
 .paid-meta-exec-empty p{max-width:780px;margin:0 auto;color:#768896;font-size:8px;line-height:1.55}
 @media(max-width:900px){.paid-meta-exec-remote-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.paid-meta-exec-heading,.paid-meta-exec-source-row,.paid-meta-exec-card-head{flex-direction:column}.paid-meta-exec-flag,.paid-meta-exec-status{align-self:flex-start}.paid-meta-exec-source-actions{width:100%;flex-direction:column;align-items:stretch}.paid-meta-exec-source-actions .button{width:100%}.paid-meta-exec-remote-grid{grid-template-columns:1fr}}
+
+
+/* Paid Growth Meta monitoring + PAUSE */
+.paid-meta-monitoring{display:grid;gap:8px;padding:10px;border:1px solid rgba(61,146,255,.1);border-radius:9px;background:rgba(61,146,255,.02)}
+.paid-meta-monitoring-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.paid-meta-monitoring-head>div{display:grid;gap:2px}
+.paid-meta-monitoring-head span{color:#6f8190;font-size:6px;font-weight:850;text-transform:uppercase}
+.paid-meta-monitoring-head strong{color:#dce7ef;font-size:8px}
+.paid-meta-monitoring-head small{color:#7a8d9a;font-size:7px}
+.paid-meta-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.paid-meta-metric-grid>div{display:grid;gap:3px;padding:8px;border:1px solid rgba(255,255,255,.045);border-radius:7px}
+.paid-meta-metric-grid span{color:#718391;font-size:6px;font-weight:800;text-transform:uppercase}
+.paid-meta-metric-grid strong{color:#dce7ef;font-size:8px}
+.paid-meta-monitoring-empty{padding:9px 10px;border:1px dashed rgba(255,255,255,.06);border-radius:8px;color:#718391;font-size:7px}
+.paid-meta-monitor-actions{display:flex;flex-wrap:wrap;gap:7px}
+.paid-meta-pause-button{border-color:rgba(255,193,78,.14)!important;color:#d1ad65!important}
+.paid-meta-pause-box{display:grid;gap:8px;padding:10px;border:1px solid rgba(255,193,78,.11);border-radius:8px;background:rgba(255,193,78,.02)}
+.paid-meta-pause-box label{display:grid;gap:5px;color:#8394a1;font-size:7px;font-weight:800}
+.paid-meta-pause-box textarea{width:100%;min-height:74px;padding:8px 9px;border:1px solid rgba(255,255,255,.07);border-radius:8px;outline:none;resize:vertical;background:#08131d;color:#dce7ef;font:inherit;font-size:8px}
+.paid-meta-pause-box textarea:focus{border-color:rgba(255,193,78,.22)}
+.paid-meta-pause-box>div{display:flex;justify-content:flex-end;gap:7px}
+@media(max-width:900px){.paid-meta-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.paid-meta-monitoring-head{flex-direction:column;align-items:flex-start}.paid-meta-metric-grid{grid-template-columns:1fr}.paid-meta-monitor-actions,.paid-meta-pause-box>div{flex-direction:column}.paid-meta-monitor-actions .button,.paid-meta-pause-box .button{width:100%}}
