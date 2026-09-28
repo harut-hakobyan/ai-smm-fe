@@ -1191,6 +1191,46 @@ export type MetaAdsConnectionState = {
   last_error: string | null;
 };
 
+export type PaidGrowthMetaExecution = {
+  id: number;
+  uuid: string;
+  status: "queued" | "running" | "completed" | "rolled_back" | "failed" | string;
+  mode: "paused_create" | string;
+  package_id: number;
+  package_uuid: string | null;
+  graph_version: string;
+  ad_account_id: string;
+  source_asset_id: string | null;
+  image_hash: string | null;
+  campaign_id: string | null;
+  adset_id: string | null;
+  creative_id: string | null;
+  ad_id: string | null;
+  preflight: Record<string, unknown>;
+  responses: Record<string, unknown>;
+  rollback: Record<string, {
+    attempted?: boolean;
+    success?: boolean;
+    http_status?: number;
+    error?: string;
+    response?: Record<string, unknown>;
+  }>;
+  safety_snapshot: Record<string, boolean | number | string | null>;
+  error: string | null;
+  created_by: { id: number; name: string } | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+};
+
+export type PaidGrowthMetaExecutionState = {
+  execution_enabled: boolean;
+  paused_write_enabled: boolean;
+  activation_allowed: false;
+  real_money_activation_allowed: false;
+  executions: PaidGrowthMetaExecution[];
+};
+
 export type PaidGrowthExecutionPackage = {
   id: number;
   uuid: string;
