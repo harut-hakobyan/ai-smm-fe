@@ -5,6 +5,7 @@ import { api, errorMessage } from "@/lib/api";
 import MetaAdsConnectionPanel from "./MetaAdsConnectionPanel";
 import PaidGrowthAdDraftsPanel from "./PaidGrowthAdDraftsPanel";
 import PaidGrowthExecutionPackagesPanel from "./PaidGrowthExecutionPackagesPanel";
+import PaidGrowthMetaExecutionsPanel from "./PaidGrowthMetaExecutionsPanel";
 import type { PaidGrowthPlanItem, PaidGrowthState } from "@/lib/types";
 
 type Props = {
@@ -502,6 +503,8 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
       />
 
       <PaidGrowthExecutionPackagesPanel selectedSlug={selectedSlug} />
+
+      <PaidGrowthMetaExecutionsPanel selectedSlug={selectedSlug} />
     </section>
   );
 }
