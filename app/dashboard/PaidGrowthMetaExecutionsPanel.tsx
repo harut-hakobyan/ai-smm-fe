@@ -23,6 +23,20 @@ function statusLabel(value: string): string {
   return value.replaceAll("_", " ");
 }
 
+function metric(
+  value: number | string | null | undefined,
+  digits = 2,
+): string {
+  if (value == null || value === "") return "—";
+
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return String(value);
+
+  return new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: digits,
+  }).format(numeric);
+}
+
 export default function PaidGrowthMetaExecutionsPanel({
   selectedSlug,
 }: Props) {
@@ -31,6 +45,10 @@ export default function PaidGrowthMetaExecutionsPanel({
   const [loading, setLoading] = useState(true);
   const [busyPackageId, setBusyPackageId] = useState<number | null>(null);
   const [busyExecutionId, setBusyExecutionId] = useState<number | null>(null);
+  const [busyPerformanceId, setBusyPerformanceId] = useState<number | null>(null);
+  const [busyPauseId, setBusyPauseId] = useState<number | null>(null);
+  const [pauseConfirmId, setPauseConfirmId] = useState<number | null>(null);
+  const [pauseReason, setPauseReason] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -146,6 +164,63 @@ export default function PaidGrowthMetaExecutionsPanel({
       setError(errorMessage(caught));
     } finally {
       setBusyExecutionId(null);
+    }
+  }
+
+  async function syncPerformance(item: PaidGrowthMetaExecution) {
+    if (!selectedSlug || busyPerformanceId !== null || item.remote_deleted_at) return;
+
+    setBusyPerformanceId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/performance-sync`,
+      );
+
+      await load();
+      setMessage(
+        "Meta performance synced: spend, delivery, purchases/messages/leads and reported ROAS are now updated.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusyPerformanceId(null);
+    }
+  }
+
+  async function pauseExecution(item: PaidGrowthMetaExecution) {
+    const reason = pauseReason.trim();
+
+    if (!selectedSlug || busyPauseId !== null || item.remote_deleted_at) return;
+
+    if (reason.length < 3) {
+      setError("Add a short reason for the PAUSE audit.");
+      return;
+    }
+
+    setBusyPauseId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/pause`,
+        { reason },
+      );
+
+      setPauseConfirmId(null);
+      setPauseReason("");
+      await load();
+      setMessage(
+        "PAUSE sent to the ad, ad set and campaign and verified remotely. This safety action works even when new ad creation is disabled.",
+      );
+    } catch (caught) {
+      await load().catch(() => undefined);
+      setError(errorMessage(caught));
+    } finally {
+      setBusyPauseId(null);
     }
   }
 
@@ -379,6 +454,99 @@ export default function PaidGrowthMetaExecutionsPanel({
                 </div>
               </div>
 
+
+              {item.latest_performance_snapshot ? (
+                <div className="paid-meta-performance">
+                  <div className="paid-meta-performance-head">
+                    <div>
+                      <span>Latest Meta performance</span>
+                      <strong>
+                        {formatDate(item.latest_performance_snapshot.observed_at)}
+                      </strong>
+                    </div>
+                    <small>
+                      Ad {item.latest_performance_snapshot.ad_status || "—"}
+                      {item.latest_performance_snapshot.ad_effective_status
+                        ? " · " + item.latest_performance_snapshot.ad_effective_status
+                        : ""}
+                    </small>
+                  </div>
+
+                  <div className="paid-meta-performance-grid">
+                    <div>
+                      <span>Spend</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.spend, 4)}
+                        {item.latest_performance_snapshot.account_currency
+                          ? " " + item.latest_performance_snapshot.account_currency
+                          : ""}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Impressions</span>
+                      <strong>{metric(item.latest_performance_snapshot.impressions, 0)}</strong>
+                    </div>
+                    <div>
+                      <span>Clicks</span>
+                      <strong>{metric(item.latest_performance_snapshot.clicks, 0)}</strong>
+                    </div>
+                    <div>
+                      <span>CTR</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.derived_metrics.ctr_percent, 2)}%
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Purchases</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.derived_metrics.purchase_actions, 2)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Messages</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.derived_metrics.message_conversations, 2)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Leads</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.derived_metrics.lead_actions, 2)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Reported ROAS</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.derived_metrics.reported_roas, 4)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Cost / purchase</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.derived_metrics.cost_per_purchase_action, 4)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>CPC</span>
+                      <strong>
+                        {metric(item.latest_performance_snapshot.derived_metrics.cpc, 4)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {item.latest_performance_snapshot.insights_error ? (
+                    <div className="inline-error">
+                      Insights partial error: {item.latest_performance_snapshot.insights_error}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="paid-meta-performance-empty">
+                  No Meta performance snapshot yet. Automatic capture runs every
+                  15 minutes after remote objects exist.
+                </div>
+              )}
+
               {isSuccess ? (
                 <div className="paid-meta-success">
                   <strong>Remote delivery objects verified PAUSED</strong>
@@ -499,6 +667,93 @@ export default function PaidGrowthMetaExecutionsPanel({
                     {JSON.stringify(item.remote_delete_audit, null, 2)}
                   </pre>
                 </details>
+              ) : null}
+
+              {item.ad_id && !item.remote_deleted_at ? (
+                <div className="paid-meta-performance-actions">
+                  <button
+                    type="button"
+                    className="button ghost"
+                    disabled={busyPerformanceId !== null}
+                    onClick={() => void syncPerformance(item)}
+                  >
+                    {busyPerformanceId === item.id
+                      ? "Syncing performance…"
+                      : "Sync performance"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="button ghost paid-meta-pause-action"
+                    disabled={busyPauseId !== null}
+                    onClick={() => {
+                      setPauseConfirmId((current) =>
+                        current === item.id ? null : item.id
+                      );
+                      setPauseReason("");
+                    }}
+                  >
+                    Pause now
+                  </button>
+                </div>
+              ) : null}
+
+              {pauseConfirmId === item.id && !item.remote_deleted_at ? (
+                <div className="paid-meta-pause-confirm">
+                  <strong>Confirm Meta PAUSE</strong>
+                  <span>
+                    This sends PAUSED to the ad, ad set and campaign, then reads
+                    their statuses back from Meta. It does not create or activate anything.
+                  </span>
+                  <textarea
+                    rows={3}
+                    maxLength={1000}
+                    value={pauseReason}
+                    placeholder="Reason, e.g. owner stop request, unexpected spend, poor conversion quality."
+                    onChange={(event) => setPauseReason(event.target.value)}
+                  />
+                  <div>
+                    <button
+                      type="button"
+                      className="button ghost"
+                      disabled={busyPauseId !== null}
+                      onClick={() => {
+                        setPauseConfirmId(null);
+                        setPauseReason("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={
+                        busyPauseId !== null
+                        || pauseReason.trim().length < 3
+                      }
+                      onClick={() => void pauseExecution(item)}
+                    >
+                      {busyPauseId === item.id
+                        ? "Pausing Meta…"
+                        : "Confirm PAUSE"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              {item.remote_status?.manual_pause ? (
+                <div className="paid-meta-manual-pause-audit">
+                  <strong>Last manual PAUSE</strong>
+                  <span>
+                    {item.remote_status.manual_pause.reason || "No reason recorded"}
+                    {" · "}
+                    {formatDate(item.remote_status.manual_pause.paused_at)}
+                    {" · "}
+                    {item.remote_status.manual_pause.all_paused
+                      ? "all delivery objects verified PAUSED"
+                      : "verification incomplete"}
+                  </span>
+                </div>
               ) : null}
 
               {["completed", "safety_violation", "remote_delete_failed"].includes(item.status)
