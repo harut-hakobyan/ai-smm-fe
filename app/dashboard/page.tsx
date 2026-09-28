@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
 import SalesAttributionPanel from "./SalesAttributionPanel";
-import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, WebsiteSyncState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -230,6 +230,9 @@ export default function DashboardPage() {
   const [knowledgeLanguage, setKnowledgeLanguage] = useState("");
   const [knowledgeBusy, setKnowledgeBusy] = useState<number | "create" | "import" | null>(null);
   const [knowledgeMessage, setKnowledgeMessage] = useState("");
+  const [websiteSyncState, setWebsiteSyncState] = useState<WebsiteSyncState | null>(null);
+  const [websiteSyncBusy, setWebsiteSyncBusy] = useState(false);
+  const [websiteSyncMessage, setWebsiteSyncMessage] = useState("");
   const [conversationBusy, setConversationBusy] = useState(false);
   const [replySendingId, setReplySendingId] = useState<number | null>(null);
   const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
