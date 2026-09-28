@@ -1124,6 +1124,49 @@ export type MetaAdsConnectionState = {
   permissions: Record<string, string>;
   available_ad_accounts: MetaAdsAccount[];
   selected_ad_account: MetaAdsAccount | null;
+  execution_assets: {
+    available_pages: Array<{
+      id: string;
+      name: string | null;
+      tasks?: string[];
+      can_advertise?: boolean;
+      instagram_actor?: {
+        id: string;
+        username: string | null;
+      } | null;
+    }>;
+    selected_page: {
+      id: string;
+      name: string | null;
+      instagram_actor: {
+        id: string;
+        username: string | null;
+      } | null;
+    } | null;
+    available_pixels: Array<{
+      id: string;
+      name: string | null;
+      last_fired_time?: string | null;
+    }>;
+    selected_pixel: {
+      id: string;
+      name: string | null;
+    } | null;
+    capabilities: {
+      page_discovery_ready?: boolean;
+      pages_visible?: boolean;
+      advertisable_page_ready?: boolean;
+      instagram_actor_visible?: boolean;
+      pixel_discovery_ready?: boolean;
+      pixels_visible?: boolean;
+      page_actor_ready?: boolean;
+      instagram_actor_ready?: boolean;
+      pixel_ready?: boolean;
+      planning_only?: boolean;
+      execution_allowed?: boolean;
+    };
+    last_verified_at: string | null;
+  };
   capabilities: {
     token_valid?: boolean;
     ads_management?: boolean;
