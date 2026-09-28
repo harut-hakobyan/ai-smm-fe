@@ -429,6 +429,7 @@ export type ManualContentRun = {
   error: string | null;
   started_at: string | null;
   completed_at: string | null;
+  latest_snapshot: PaidGrowthMetaExecutionSnapshot | null;
   created_at: string | null;
 };
 
@@ -1189,6 +1190,36 @@ export type MetaAdsConnectionState = {
   connected_at: string | null;
   last_verified_at: string | null;
   last_error: string | null;
+};
+
+export type PaidGrowthMetaExecutionSnapshot = {
+  id: number;
+  campaign_status: string | null;
+  campaign_effective_status: string | null;
+  adset_status: string | null;
+  adset_effective_status: string | null;
+  ad_status: string | null;
+  ad_effective_status: string | null;
+  account_currency: string | null;
+  spend: string | number;
+  impressions: number;
+  clicks: number;
+  reach: number;
+  frequency: number | null;
+  actions: Record<string, number>;
+  action_values: Record<string, number>;
+  derived_metrics: {
+    purchase_actions?: number;
+    purchase_value?: number;
+    message_conversations?: number;
+    lead_actions?: number;
+    cost_per_purchase_action?: number | null;
+    cost_per_message_conversation?: number | null;
+    cost_per_lead_action?: number | null;
+    reported_roas?: number | null;
+  };
+  insights_error: string | null;
+  observed_at: string | null;
 };
 
 export type PaidGrowthMetaExecution = {
