@@ -1077,6 +1077,53 @@ export default function DashboardPage() {
     return data.data;
   }
 
+  async function loadWebsiteSync(): Promise<WebsiteSyncState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: WebsiteSyncState }>(
+      `/api/v1/tenants/${selectedSlug}/website-sync`,
+    );
+
+    setWebsiteSyncState(data.data);
+    return data.data;
+  }
+
+  async function syncWebsite() {
+    if (!selectedSlug || !websiteSyncState?.configured) return;
+
+    setWebsiteSyncBusy(true);
+    setWebsiteSyncMessage("");
+    setError("");
+
+    try {
+      await api.post(`/api/v1/tenants/${selectedSlug}/website-sync`);
+      setWebsiteSyncMessage(
+        "Website sync queued. Pages, images, and videos will be imported and analyzed in the background.",
+      );
+      await loadWebsiteSync();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setWebsiteSyncBusy(false);
+    }
+  }
+
+  async function setWebsiteAutoSync(enabled: boolean) {
+    await updateTenantSettings(
+      { website_auto_sync: enabled },
+      "website-auto-sync",
+    );
+    await loadWebsiteSync().catch(() => undefined);
+  }
+
+  async function setWebsiteSyncInterval(hours: WebsiteSyncState["sync_interval_hours"]) {
+    await updateTenantSettings(
+      { website_sync_interval_hours: hours },
+      "website-sync-interval",
+    );
+    await loadWebsiteSync().catch(() => undefined);
+  }
+
   async function importWebsiteKnowledge() {
     if (!selectedSlug || !knowledgeState?.website) return;
 
