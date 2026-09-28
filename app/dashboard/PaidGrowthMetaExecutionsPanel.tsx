@@ -49,6 +49,12 @@ export default function PaidGrowthMetaExecutionsPanel({
   const [busyPauseId, setBusyPauseId] = useState<number | null>(null);
   const [pauseConfirmId, setPauseConfirmId] = useState<number | null>(null);
   const [pauseReason, setPauseReason] = useState("");
+  const [busyActivationId, setBusyActivationId] = useState<number | null>(null);
+  const [activationConfirmId, setActivationConfirmId] = useState<number | null>(null);
+  const [activationPhrase, setActivationPhrase] = useState("");
+  const [activationUuid, setActivationUuid] = useState("");
+  const [activationBudget, setActivationBudget] = useState("");
+  const [activationCurrency, setActivationCurrency] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -134,6 +140,11 @@ export default function PaidGrowthMetaExecutionsPanel({
 
     return map;
   }, [state?.executions]);
+
+  const packageById = useMemo(
+    () => new Map(packages.map((item) => [item.id, item])),
+    [packages],
+  );
 
   const writerReady =
     state?.execution_enabled === true
@@ -224,6 +235,73 @@ export default function PaidGrowthMetaExecutionsPanel({
     }
   }
 
+  async function activateExecution(item: PaidGrowthMetaExecution) {
+    const packageItem = packageById.get(item.package_id);
+
+    if (
+      !selectedSlug
+      || busyActivationId !== null
+      || state?.activation_enabled !== true
+      || !packageItem
+      || item.remote_deleted_at
+    ) {
+      return;
+    }
+
+    const phrase = activationPhrase.trim();
+    const uuid = activationUuid.trim();
+    const currency = activationCurrency.trim().toUpperCase();
+    const budget = Number(activationBudget);
+    const approvedBudget = Number(packageItem.daily_budget_major);
+    const approvedCurrency = (packageItem.currency || "").trim().toUpperCase();
+
+    if (
+      phrase !== "ACTIVATE PAID ADS"
+      || uuid !== item.uuid
+      || !Number.isFinite(budget)
+      || !Number.isFinite(approvedBudget)
+      || Math.abs(budget - approvedBudget) > 0.001
+      || currency === ""
+      || currency !== approvedCurrency
+    ) {
+      setError(
+        "Activation confirmation must exactly match the phrase, execution UUID, approved budget, and currency.",
+      );
+      return;
+    }
+
+    setBusyActivationId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/activate`,
+        {
+          confirmation: phrase,
+          execution_uuid: uuid,
+          daily_budget: budget,
+          currency,
+        },
+      );
+
+      setActivationConfirmId(null);
+      setActivationPhrase("");
+      setActivationUuid("");
+      setActivationBudget("");
+      setActivationCurrency("");
+      await load();
+      setMessage(
+        "Paid delivery was activated after explicit human confirmation and live Meta preflight. Automatic agent activation remains disabled.",
+      );
+    } catch (caught) {
+      await load().catch(() => undefined);
+      setError(errorMessage(caught));
+    } finally {
+      setBusyActivationId(null);
+    }
+  }
+
   async function emergencyDelete(item: PaidGrowthMetaExecution) {
     if (!selectedSlug || busyExecutionId !== null || item.remote_deleted_at) return;
 
@@ -278,9 +356,9 @@ export default function PaidGrowthMetaExecutionsPanel({
           <p className="eyebrow">REMOTE META WRITE GATE</p>
           <h3>PAUSED Meta Execution</h3>
           <p>
-            This is the only checkpoint that can write campaign objects to Meta.
-            It creates a single-image campaign, ad set and ad strictly PAUSED,
-            with validate-only checks and rollback. There is no activation action.
+            Remote creation always starts PAUSED with validate-only checks and rollback.
+            Live delivery, when explicitly enabled on the server, requires a separate
+            human-only confirmation gate. Automatic agent activation is never allowed.
           </p>
         </div>
         <span className={writerReady ? "paid-meta-lock is-ready" : "paid-meta-lock"}>
@@ -303,11 +381,21 @@ export default function PaidGrowthMetaExecutionsPanel({
         </div>
         <div>
           <span>Activation</span>
-          <strong>OFF · no endpoint</strong>
+          <strong>
+            {state?.activation_enabled ? "ON · human gate" : "OFF"}
+          </strong>
+        </div>
+        <div>
+          <span>Automatic activation</span>
+          <strong>OFF</strong>
         </div>
         <div>
           <span>Real-money activation</span>
-          <strong>OFF</strong>
+          <strong>
+            {state?.real_money_activation_allowed
+              ? "HUMAN GATE ONLY"
+              : "OFF"}
+          </strong>
         </div>
       </div>
 
@@ -342,6 +430,8 @@ export default function PaidGrowthMetaExecutionsPanel({
             const latest = latestByPackage.get(item.id);
             const completed = [
               "completed",
+              "active",
+              "paused",
               "safety_violation",
               "remote_deleted",
               "remote_delete_failed",
