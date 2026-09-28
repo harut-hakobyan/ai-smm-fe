@@ -2797,6 +2797,7 @@ export default function DashboardPage() {
                   )}
                   <div className="media-preview-badges">
                     <span>{asset.asset_type === "video" ? "VIDEO" : "PHOTO"}</span>
+                    {asset.source_type === "website" ? <span>WEBSITE</span> : null}
                     <span className={`analysis-${asset.analysis_status}`}>
                       {asset.analysis_status === "ready"
                         ? "AI READY"
