@@ -36,6 +36,12 @@ export type Tenant = {
     trend_last_refreshed_at: string | null;
     trend_last_refresh_status: string | null;
     trend_last_refresh_error: string | null;
+    website_auto_sync: boolean;
+    website_sync_interval_hours: 3 | 6 | 12 | 24 | 48 | 72 | 168;
+    website_last_attempted_at: string | null;
+    website_last_synced_at: string | null;
+    website_last_sync_status: string | null;
+    website_last_sync_error: string | null;
     conversation_intelligence_enabled: boolean;
     instagram_sales_pipeline_enabled: boolean;
     reply_drafts_enabled: boolean;
@@ -124,6 +130,8 @@ export type SourceAsset = {
   ai_enabled: boolean;
   asset_type: "image" | "video";
   source_type: string;
+  source_url: string | null;
+  source_synced_at: string | null;
   original_name: string | null;
   mime_type: string;
   bytes: number;
@@ -902,6 +910,42 @@ export type BusinessKnowledgeState = {
   items: BusinessKnowledgeItem[];
   kinds: Array<BusinessKnowledgeItem["kind"]>;
   website: string | null;
+};
+
+export type WebsiteSyncState = {
+  website: string | null;
+  configured: boolean;
+  auto_sync: boolean;
+  sync_interval_hours: 3 | 6 | 12 | 24 | 48 | 72 | 168;
+  last_attempted_at: string | null;
+  last_synced_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+  media_count: number;
+  image_count: number;
+  video_count: number;
+  knowledge_candidate_count: number;
+  verified_knowledge_count: number;
+  latest_result?: {
+    media?: {
+      pages_discovered?: number;
+      media_discovered?: number;
+      assets_created?: number;
+      assets_updated?: number;
+      assets_unchanged?: number;
+      duplicate_media?: number;
+      rejected_media?: number;
+      analysis_queued?: number;
+    } | null;
+    knowledge?: {
+      pages_discovered?: number;
+      pages_scanned?: number;
+      candidates_created?: number;
+      candidates_updated?: number;
+      verified_preserved?: number;
+    } | null;
+    completed_at?: string | null;
+  } | null;
 };
 
 
