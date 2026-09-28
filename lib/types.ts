@@ -1148,6 +1148,100 @@ export type MetaAdsConnectionState = {
   last_error: string | null;
 };
 
+export type PaidGrowthAdDraft = {
+  id: number;
+  uuid: string;
+  status: "draft" | "approved" | "rejected" | string;
+  version: number;
+  plan_id: number;
+  plan_item_id: number;
+  product_name: string | null;
+  audience_type: string | null;
+  objective_intent: string;
+  destination: string;
+  currency: string | null;
+  daily_budget: string | number | null;
+  selected_ad_account_id: string | null;
+  commercial_snapshot: {
+    product_key?: string | null;
+    product_name?: string | null;
+    verified_product_id?: number | null;
+    commercial_goal?: string | null;
+    primary_kpi?: string | null;
+    revenue_opportunity_id?: string | null;
+    market_opportunity_uuid?: string | null;
+    priority_score?: number | null;
+    confidence?: number | null;
+    plan_uuid?: string | null;
+    plan_item_id?: number | null;
+  };
+  targeting_snapshot: {
+    audience_type?: string | null;
+    audience_hypothesis?: string | null;
+    geography?: {
+      country?: string;
+      region?: string;
+      city?: string;
+    };
+    exclusions?: string[];
+    commercial_segment_only?: boolean;
+    named_person_targeting_forbidden?: boolean;
+    sensitive_traits_forbidden?: boolean;
+    required_capability?: string | null;
+  };
+  creative_snapshot: {
+    source_asset_ids?: number[];
+    requested_source_asset_ids?: number[];
+    creative_direction?: string | null;
+    product_name?: string | null;
+    assets?: Array<{
+      id?: number;
+      uuid?: string;
+      asset_type?: string;
+      title?: string | null;
+      orientation?: string | null;
+      summary?: string | null;
+      domain_summary?: string | null;
+      profile_confidence?: string | null;
+    }>;
+    real_media_only?: boolean;
+  };
+  meta_payload_preview: {
+    api_call_allowed?: boolean;
+    campaign?: Record<string, unknown>;
+    ad_set?: Record<string, unknown>;
+    creative?: Record<string, unknown>;
+    missing_execution_resolution?: string[];
+  };
+  readiness: {
+    meta_account_verified?: boolean;
+    verified_product?: boolean;
+    real_tenant_media?: boolean;
+    budget_guardrail_ready?: boolean;
+    commercial_audience_only?: boolean;
+    sensitive_targeting_forbidden?: boolean;
+    audience_capability_ready?: boolean;
+    audience_capability_required?: string | null;
+    creative_actor_ready?: boolean;
+    creative_actor_required?: string | null;
+    destination_capability_ready?: boolean;
+    destination_capability_required?: string | null;
+    human_approval?: boolean;
+    approval_locked?: boolean;
+    execution_build_ready?: boolean;
+    real_money_execution_allowed?: boolean;
+  };
+  safety_constraints: Record<string, boolean>;
+  created_by: { id: number; name: string } | null;
+  approved_by: { id: number; name: string } | null;
+  approved_at: string | null;
+  rejected_by: { id: number; name: string } | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+};
+
 export type PaidGrowthPlanItem = {
   id: number;
   sequence: number;
