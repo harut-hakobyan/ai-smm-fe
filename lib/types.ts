@@ -1224,6 +1224,40 @@ export type PaidGrowthMetaPerformanceSnapshot = {
   observed_at: string | null;
 };
 
+export type PaidGrowthMetaActivationEvent = {
+  id: number;
+  uuid: string;
+  status: "requested" | "activated" | "rolled_back" | "failed" | string;
+  confirmation_snapshot: {
+    confirmation_phrase?: string;
+    execution_uuid?: string;
+    daily_budget?: number | string;
+    currency?: string;
+    confirmed_at?: string;
+  };
+  preflight_snapshot: Record<string, unknown>;
+  remote_statuses: Record<string, {
+    id?: string;
+    status?: string | null;
+    effective_status?: string | null;
+  }>;
+  result: {
+    activated?: boolean;
+    automatic_agent_activation?: boolean;
+    human_confirmation_required?: boolean;
+    daily_budget?: number | string;
+    currency?: string;
+    rollback_attempted?: boolean;
+    rollback_all_paused?: boolean;
+    rollback_errors?: Record<string, string>;
+  };
+  error: string | null;
+  requested_by: { id: number; name: string } | null;
+  activated_at: string | null;
+  rolled_back_at: string | null;
+  created_at: string | null;
+};
+
 export type PaidGrowthMetaExecution = {
   id: number;
   uuid: string;
@@ -1266,6 +1300,20 @@ export type PaidGrowthMetaExecution = {
     }>;
     safe_after_sync?: boolean;
     synced_at?: string;
+    activation?: {
+      event_uuid?: string;
+      requested_by_user_id?: number;
+      activated_at?: string | null;
+      statuses?: Record<string, {
+        id?: string;
+        status?: string | null;
+        effective_status?: string | null;
+      }>;
+      daily_budget?: number | string;
+      currency?: string;
+      human_confirmation_required?: boolean;
+      automatic_agent_activation?: boolean;
+    };
     manual_pause?: {
       reason?: string;
       requested_by_user_id?: number;
@@ -1315,6 +1363,7 @@ export type PaidGrowthMetaExecution = {
   started_at: string | null;
   completed_at: string | null;
   latest_performance_snapshot: PaidGrowthMetaPerformanceSnapshot | null;
+  latest_activation_event: PaidGrowthMetaActivationEvent | null;
   created_at: string | null;
 };
 
@@ -1322,8 +1371,10 @@ export type PaidGrowthMetaExecutionState = {
   execution_enabled: boolean;
   paused_write_enabled: boolean;
   paused_safety_monitor_enabled: boolean;
-  activation_allowed: false;
-  real_money_activation_allowed: false;
+  activation_enabled: boolean;
+  activation_allowed: boolean;
+  automatic_activation_allowed: false;
+  real_money_activation_allowed: boolean;
   executions: PaidGrowthMetaExecution[];
 };
 
