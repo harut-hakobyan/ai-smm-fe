@@ -36,6 +36,15 @@ export type Tenant = {
     trend_last_refreshed_at: string | null;
     trend_last_refresh_status: string | null;
     trend_last_refresh_error: string | null;
+    market_auto_refresh: boolean;
+    market_refresh_interval_hours: 6 | 12 | 24 | 48 | 72 | 168;
+    market_country: string | null;
+    market_region: string | null;
+    market_city: string | null;
+    market_last_attempted_at: string | null;
+    market_last_refreshed_at: string | null;
+    market_last_refresh_status: string | null;
+    market_last_refresh_error: string | null;
     website_auto_sync: boolean;
     website_sync_interval_hours: 3 | 6 | 12 | 24 | 48 | 72 | 168;
     website_last_attempted_at: string | null;
@@ -974,6 +983,115 @@ export type TrendIntelligenceState = {
     confidence?: string;
     overall_score?: number;
   }>;
+};
+
+export type MarketIntelligenceOpportunity = {
+  id: number;
+  uuid: string;
+  type: "sell_now" | "test_existing" | "market_gap" | "watch";
+  product_key: string | null;
+  product_name: string | null;
+  commercial_goal: string | null;
+  scores: {
+    demand: number | null;
+    competition: number | null;
+    product_fit: number | null;
+    timing: number | null;
+    opportunity: number | null;
+  };
+  confidence: number | null;
+  audience_hypothesis: string | null;
+  offer_hypothesis: string | null;
+  creative_hypothesis: string | null;
+  recommended_action: string | null;
+  evidence: Array<{
+    source_id?: number;
+    url?: string;
+    title?: string | null;
+    domain?: string | null;
+  }>;
+  constraints: {
+    tenant_product_match?: boolean;
+    declared_tenant_product_match?: boolean;
+    ad_eligible?: boolean;
+    requires_verified_product?: boolean;
+    requires_real_media?: boolean;
+    do_not_invent_price_offer_stock_or_delivery?: boolean;
+    product_match_basis?: string | null;
+  };
+  valid_until: string | null;
+};
+
+export type MarketIntelligenceState = {
+  enabled: boolean;
+  model: string;
+  policy: {
+    auto_refresh: boolean;
+    refresh_interval_hours: 6 | 12 | 24 | 48 | 72 | 168;
+    country: string | null;
+    region: string | null;
+    city: string | null;
+    last_attempted_at: string | null;
+    last_refreshed_at: string | null;
+    last_refresh_status: string | null;
+    last_refresh_error: string | null;
+  };
+  latest_run: {
+    id: number;
+    uuid: string;
+    status: string;
+    trigger: string;
+    market: {
+      country: string | null;
+      region: string | null;
+      city: string | null;
+      industry: string | null;
+      category: string | null;
+    };
+    counts: {
+      sources: number;
+      signals: number;
+      opportunities: number;
+    };
+    confidence: number | null;
+    summary: {
+      summary?: string;
+      market_state?: {
+        demand_direction?: string;
+        competition_level?: string;
+        commercial_note?: string;
+      };
+      data_gaps?: string[];
+      search_queries?: string[];
+      scoring?: Record<string, unknown>;
+    };
+    error: string | null;
+    started_at: string | null;
+    completed_at: string | null;
+    sources: Array<{
+      id: number;
+      type: string;
+      name: string | null;
+      url: string;
+      title: string | null;
+      published_at: string | null;
+      observed_at: string | null;
+      credibility_score: number | null;
+    }>;
+    signals: Array<{
+      id: number;
+      type: string;
+      subject_key: string | null;
+      title: string;
+      direction: string;
+      score: number | null;
+      confidence: number | null;
+      insight: string | null;
+      evidence_source_ids: number[];
+      expires_at: string | null;
+    }>;
+    opportunities: MarketIntelligenceOpportunity[];
+  } | null;
 };
 
 export type AutopilotCapabilities = {
