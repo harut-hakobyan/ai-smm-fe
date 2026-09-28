@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
 import SalesAttributionPanel from "./SalesAttributionPanel";
-import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, VisualGenerationRun } from "@/lib/types";
+import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, WebsiteSyncState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
   instagram_sync: "Instagram sync",
@@ -230,6 +230,9 @@ export default function DashboardPage() {
   const [knowledgeLanguage, setKnowledgeLanguage] = useState("");
   const [knowledgeBusy, setKnowledgeBusy] = useState<number | "create" | "import" | null>(null);
   const [knowledgeMessage, setKnowledgeMessage] = useState("");
+  const [websiteSyncState, setWebsiteSyncState] = useState<WebsiteSyncState | null>(null);
+  const [websiteSyncBusy, setWebsiteSyncBusy] = useState(false);
+  const [websiteSyncMessage, setWebsiteSyncMessage] = useState("");
   const [conversationBusy, setConversationBusy] = useState(false);
   const [replySendingId, setReplySendingId] = useState<number | null>(null);
   const [replyEdits, setReplyEdits] = useState<Record<number, string>>({});
@@ -352,6 +355,50 @@ export default function DashboardPage() {
 
     loadTrendIntelligence().catch((caught) => setError(errorMessage(caught)));
   }, [selectedSlug]);
+
+  useEffect(() => {
+    if (!selectedSlug) {
+      setWebsiteSyncState(null);
+      return;
+    }
+
+    loadWebsiteSync().catch((caught) => setError(errorMessage(caught)));
+  }, [selectedSlug]);
+
+  useEffect(() => {
+    if (
+      !selectedSlug ||
+      !["queued", "running"].includes(websiteSyncState?.last_status ?? "")
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadWebsiteSync()
+        .then((state) => {
+          if (!state || ["queued", "running"].includes(state.last_status ?? "")) {
+            return;
+          }
+
+          if (state.last_status === "completed") {
+            const media = state.latest_result?.media;
+            setWebsiteSyncMessage(
+              `Website sync complete · ${media?.assets_created ?? 0} new media · ` +
+              `${media?.assets_updated ?? 0} refreshed · ${media?.analysis_queued ?? 0} queued for AI analysis.`,
+            );
+            Promise.all([
+              loadSourceAssets(),
+              loadKnowledge(),
+            ]).catch(() => undefined);
+          } else if (state.last_status === "failed") {
+            setWebsiteSyncMessage("");
+          }
+        })
+        .catch((caught) => setError(errorMessage(caught)));
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, websiteSyncState?.last_status]);
 
   useEffect(() => {
     if (!selectedSlug || activeSection !== "command-center") {
@@ -1028,6 +1075,53 @@ export default function DashboardPage() {
     setKnowledgeState(data.data);
 
     return data.data;
+  }
+
+  async function loadWebsiteSync(): Promise<WebsiteSyncState | null> {
+    if (!selectedSlug) return null;
+
+    const { data } = await api.get<{ data: WebsiteSyncState }>(
+      `/api/v1/tenants/${selectedSlug}/website-sync`,
+    );
+
+    setWebsiteSyncState(data.data);
+    return data.data;
+  }
+
+  async function syncWebsite() {
+    if (!selectedSlug || !websiteSyncState?.configured) return;
+
+    setWebsiteSyncBusy(true);
+    setWebsiteSyncMessage("");
+    setError("");
+
+    try {
+      await api.post(`/api/v1/tenants/${selectedSlug}/website-sync`);
+      setWebsiteSyncMessage(
+        "Website sync queued. Pages, images, and videos will be imported and analyzed in the background.",
+      );
+      await loadWebsiteSync();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setWebsiteSyncBusy(false);
+    }
+  }
+
+  async function setWebsiteAutoSync(enabled: boolean) {
+    await updateTenantSettings(
+      { website_auto_sync: enabled },
+      "website-auto-sync",
+    );
+    await loadWebsiteSync().catch(() => undefined);
+  }
+
+  async function setWebsiteSyncInterval(hours: WebsiteSyncState["sync_interval_hours"]) {
+    await updateTenantSettings(
+      { website_sync_interval_hours: hours },
+      "website-sync-interval",
+    );
+    await loadWebsiteSync().catch(() => undefined);
   }
 
   async function importWebsiteKnowledge() {
@@ -2703,6 +2797,7 @@ export default function DashboardPage() {
                   )}
                   <div className="media-preview-badges">
                     <span>{asset.asset_type === "video" ? "VIDEO" : "PHOTO"}</span>
+                    {asset.source_type === "website" ? <span>WEBSITE</span> : null}
                     <span className={`analysis-${asset.analysis_status}`}>
                       {asset.analysis_status === "ready"
                         ? "AI READY"
@@ -3602,6 +3697,104 @@ export default function DashboardPage() {
                 ? `Website source: ${profile.website}`
                 : "This workspace does not need a website. Instagram and owner-provided business facts can become its knowledge source."}
             </p>
+
+            <div className="connection-placeholder">
+              <div>
+                <strong>Website</strong>
+                <p className="panel-copy">
+                  {websiteSyncState?.configured
+                    ? "Sync public website pages, useful images, and direct videos into AI SMM."
+                    : "Add the website URL in Business & AI setup to enable website sync."}
+                </p>
+                {websiteSyncState?.website ? (
+                  <a href={websiteSyncState.website} target="_blank" rel="noreferrer">
+                    {websiteSyncState.website}
+                  </a>
+                ) : null}
+              </div>
+
+              <div className="connection-actions">
+                <button
+                  onClick={syncWebsite}
+                  disabled={
+                    !websiteSyncState?.configured ||
+                    websiteSyncBusy ||
+                    ["queued", "running"].includes(websiteSyncState?.last_status ?? "")
+                  }
+                >
+                  {websiteSyncBusy || ["queued", "running"].includes(websiteSyncState?.last_status ?? "")
+                    ? "Syncing website…"
+                    : "Sync website now"}
+                </button>
+                {websiteSyncState?.configured ? (
+                  <label className="media-ai-toggle enabled">
+                    <input
+                      type="checkbox"
+                      checked={websiteSyncState.auto_sync}
+                      disabled={agentSettingsBusy === "website-auto-sync"}
+                      onChange={(event) => void setWebsiteAutoSync(event.target.checked)}
+                    />
+                    Auto sync
+                  </label>
+                ) : null}
+              </div>
+            </div>
+
+            {websiteSyncState?.configured ? (
+              <div className="instagram-sync">
+                <div className="sync-meta">
+                  <span>
+                    Website media: <strong>{websiteSyncState.media_count}</strong>
+                    {" · "}{websiteSyncState.image_count} images
+                    {" · "}{websiteSyncState.video_count} videos
+                  </span>
+                  <span>
+                    Knowledge: <strong>{websiteSyncState.knowledge_candidate_count}</strong> candidate(s)
+                    {" · "}{websiteSyncState.verified_knowledge_count} verified
+                  </span>
+                  <span>
+                    Last sync:{" "}
+                    <strong>
+                      {websiteSyncState.last_synced_at
+                        ? new Date(websiteSyncState.last_synced_at).toLocaleString()
+                        : "Not synced yet"}
+                    </strong>
+                  </span>
+                  <span>
+                    Auto refresh:{" "}
+                    <select
+                      value={websiteSyncState.sync_interval_hours}
+                      disabled={
+                        !websiteSyncState.auto_sync ||
+                        agentSettingsBusy === "website-sync-interval"
+                      }
+                      onChange={(event) =>
+                        void setWebsiteSyncInterval(
+                          Number(event.target.value) as WebsiteSyncState["sync_interval_hours"],
+                        )
+                      }
+                    >
+                      {[3, 6, 12, 24, 48, 72, 168].map((hours) => (
+                        <option value={hours} key={hours}>
+                          {hours === 168 ? "Weekly" : `Every ${hours}h`}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                </div>
+
+                {websiteSyncMessage ? <p className="sync-success">{websiteSyncMessage}</p> : null}
+                {websiteSyncState.last_error ? (
+                  <p className="inline-error">{websiteSyncState.last_error}</p>
+                ) : null}
+
+                <div className="autopilot-notice">
+                  Website photos/videos go to Media Library and use the same AI media analysis as uploads.
+                  Website text is imported as unverified knowledge candidates, so scraped claims are not trusted
+                  until you verify them in Knowledge.
+                </div>
+              </div>
+            ) : null}
 
             <div className="connection-placeholder">
               <div>
