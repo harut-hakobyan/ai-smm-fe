@@ -1094,6 +1094,106 @@ export type MarketIntelligenceState = {
   } | null;
 };
 
+export type PaidGrowthPlanItem = {
+  id: number;
+  sequence: number;
+  market_opportunity_uuid: string | null;
+  revenue_opportunity_id: string | null;
+  product_key: string | null;
+  product_name: string;
+  commercial_goal: string;
+  primary_kpi: string;
+  audience_type:
+    | "broad_acquisition"
+    | "warm_engagement"
+    | "website_retargeting"
+    | "customer_repeat"
+    | "customer_seed_expansion";
+  audience_hypothesis: string;
+  audience_constraints: {
+    commercial_segment_only?: boolean;
+    sensitive_traits_forbidden?: boolean;
+    named_person_targeting_forbidden?: boolean;
+    requirements?: {
+      external_capability_required?: boolean;
+      capability?: string | null;
+    };
+    geography?: {
+      country?: string;
+      region?: string;
+      city?: string;
+    };
+    exclusions?: string[];
+  };
+  creative_asset_ids: number[];
+  creative_direction: string;
+  destination: "website" | "instagram_dm" | "landing_page";
+  optimization_goal:
+    | "purchase"
+    | "conversion"
+    | "qualified_lead"
+    | "messaging_conversation";
+  suggested_daily_budget: string | number | null;
+  budget_share_percent: number | null;
+  priority_score: number;
+  confidence: number;
+  readiness:
+    | "planning_only"
+    | "waiting_for_asset"
+    | "needs_meta_capability";
+  evidence: string[];
+  assumptions: string[];
+  safety_constraints: Record<string, boolean>;
+};
+
+export type PaidGrowthState = {
+  enabled: boolean;
+  execution_mode: "planning_only";
+  real_money_execution_allowed: false;
+  meta_ads_connection: {
+    connected: boolean;
+    reason: string | null;
+  };
+  model: string;
+  latest_run: {
+    id: number;
+    uuid: string;
+    status: "queued" | "running" | "completed" | "failed" | string;
+    trigger: string;
+    request: {
+      daily_test_budget?: number | null;
+      currency?: string | null;
+      max_items?: number | null;
+      execution_mode?: string;
+    };
+    result: {
+      plan_uuid?: string;
+      items?: number;
+      summary?: string | null;
+      confidence?: number | null;
+      execution_mode?: string;
+    };
+    error: string | null;
+    started_at: string | null;
+    completed_at: string | null;
+  } | null;
+  active_plan: {
+    id: number;
+    uuid: string;
+    status: string;
+    execution_mode: "planning_only";
+    objective: string;
+    currency: string | null;
+    suggested_daily_test_budget: string | number | null;
+    max_daily_budget_guardrail: string | number | null;
+    confidence: number | null;
+    summary: string | null;
+    rules: Record<string, boolean>;
+    planned_at: string | null;
+    items: PaidGrowthPlanItem[];
+  } | null;
+};
+
 export type AutopilotCapabilities = {
   mode: "manual" | "draft" | "approval" | "autopilot";
   autopilot_enabled: boolean;
