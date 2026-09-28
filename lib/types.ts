@@ -1191,6 +1191,65 @@ export type MetaAdsConnectionState = {
   last_error: string | null;
 };
 
+export type PaidGrowthExecutionPackage = {
+  id: number;
+  uuid: string;
+  status: "draft" | "approved" | "rejected" | string;
+  version: number;
+  draft_id: number;
+  draft_uuid: string | null;
+  graph_version: string;
+  ad_account_id: string;
+  page_id: string;
+  instagram_actor_id: string | null;
+  pixel_id: string | null;
+  currency: string | null;
+  daily_budget_major: string | number | null;
+  daily_budget_minor: number | null;
+  copy_snapshot: {
+    primary_text?: string;
+    headline?: string;
+    description?: string;
+    cta?: string;
+    proof_points?: string[];
+    claims_guardrail_notes?: string[];
+    source?: string;
+    copy_requires_human_approval?: boolean;
+  };
+  campaign_payload: Record<string, unknown>;
+  adset_payload: Record<string, unknown>;
+  creative_payload: Record<string, unknown>;
+  ad_payload: Record<string, unknown>;
+  readiness: {
+    strategy_draft_approved?: boolean;
+    meta_connection_ready?: boolean;
+    ad_account_ready?: boolean;
+    page_actor_ready?: boolean;
+    instagram_actor_ready?: boolean;
+    pixel_ready?: boolean;
+    budget_currency_matches?: boolean;
+    budget_minor_units_resolved?: boolean;
+    country_targeting_ready?: boolean;
+    copy_generated?: boolean;
+    real_media_snapshot_ready?: boolean;
+    media_upload_to_meta_pending?: boolean;
+    meta_validate_only_pending?: boolean;
+    execution_package_approved?: boolean;
+    paused_object_creation_ready?: boolean;
+    activation_allowed?: boolean;
+    real_money_execution_allowed?: boolean;
+  };
+  safety_constraints: Record<string, boolean>;
+  created_by: { id: number; name: string } | null;
+  approved_by: { id: number; name: string } | null;
+  approved_at: string | null;
+  rejected_by: { id: number; name: string } | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+};
+
 export type PaidGrowthAdDraft = {
   id: number;
   uuid: string;
