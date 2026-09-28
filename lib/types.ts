@@ -1257,6 +1257,7 @@ export type PaidGrowthMetaExecution = {
   created_by: { id: number; name: string } | null;
   started_at: string | null;
   completed_at: string | null;
+  latest_snapshot: PaidGrowthMetaExecutionSnapshot | null;
   created_at: string | null;
 };
 
