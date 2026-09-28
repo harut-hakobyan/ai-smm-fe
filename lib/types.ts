@@ -1191,6 +1191,39 @@ export type MetaAdsConnectionState = {
   last_error: string | null;
 };
 
+export type PaidGrowthMetaPerformanceSnapshot = {
+  id: number;
+  campaign_status: string | null;
+  campaign_effective_status: string | null;
+  adset_status: string | null;
+  adset_effective_status: string | null;
+  ad_status: string | null;
+  ad_effective_status: string | null;
+  account_currency: string | null;
+  spend: string | number;
+  impressions: number;
+  clicks: number;
+  reach: number;
+  frequency: number | null;
+  actions: Record<string, number>;
+  action_values: Record<string, number>;
+  derived_metrics: {
+    purchase_actions?: number | null;
+    purchase_value?: number | null;
+    message_conversations?: number | null;
+    lead_actions?: number | null;
+    cost_per_purchase_action?: number | null;
+    cost_per_message_conversation?: number | null;
+    cost_per_lead_action?: number | null;
+    reported_roas?: number | null;
+    cpc?: number | null;
+    cpm?: number | null;
+    ctr_percent?: number | null;
+  };
+  insights_error: string | null;
+  observed_at: string | null;
+};
+
 export type PaidGrowthMetaExecution = {
   id: number;
   uuid: string;
@@ -1233,6 +1266,26 @@ export type PaidGrowthMetaExecution = {
     }>;
     safe_after_sync?: boolean;
     synced_at?: string;
+    manual_pause?: {
+      reason?: string;
+      requested_by_user_id?: number;
+      objects?: Record<string, {
+        attempted?: boolean;
+        success?: boolean;
+        reason?: string;
+        http_status?: number;
+        error?: string;
+      }>;
+      verified_statuses?: Record<string, {
+        id?: string;
+        status?: string | null;
+        effective_status?: string | null;
+        http_status?: number;
+      }>;
+      all_paused?: boolean;
+      errors?: Record<string, string>;
+      paused_at?: string;
+    };
   };
   last_remote_synced_at: string | null;
   safety_violation_at: string | null;
@@ -1261,6 +1314,7 @@ export type PaidGrowthMetaExecution = {
   created_by: { id: number; name: string } | null;
   started_at: string | null;
   completed_at: string | null;
+  latest_performance_snapshot: PaidGrowthMetaPerformanceSnapshot | null;
   created_at: string | null;
 };
 
