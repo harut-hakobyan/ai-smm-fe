@@ -1208,6 +1208,47 @@ export type PaidGrowthMetaExecution = {
   ad_id: string | null;
   preflight: Record<string, unknown>;
   responses: Record<string, unknown>;
+  remote_status: {
+    before?: Record<string, {
+      id?: string | null;
+      exists?: boolean | null;
+      status?: string | null;
+      effective_status?: string | null;
+      http_status?: number;
+      error?: string;
+    }>;
+    violations?: string[];
+    auto_repause?: Record<string, {
+      success?: boolean;
+      http_status?: number;
+      response?: Record<string, unknown>;
+    }>;
+    after?: Record<string, {
+      id?: string | null;
+      exists?: boolean | null;
+      status?: string | null;
+      effective_status?: string | null;
+      http_status?: number;
+      error?: string;
+    }>;
+    safe_after_sync?: boolean;
+    synced_at?: string;
+  };
+  last_remote_synced_at: string | null;
+  safety_violation_at: string | null;
+  remote_deleted_at: string | null;
+  remote_delete_audit: {
+    objects?: Record<string, {
+      attempted?: boolean;
+      success?: boolean;
+      reason?: string;
+      http_status?: number;
+      error?: string;
+    }>;
+    success?: boolean;
+    requested_by_user_id?: number;
+    attempted_at?: string;
+  };
   rollback: Record<string, {
     attempted?: boolean;
     success?: boolean;
@@ -1226,6 +1267,7 @@ export type PaidGrowthMetaExecution = {
 export type PaidGrowthMetaExecutionState = {
   execution_enabled: boolean;
   paused_write_enabled: boolean;
+  paused_safety_monitor_enabled: boolean;
   activation_allowed: false;
   real_money_activation_allowed: false;
   executions: PaidGrowthMetaExecution[];
