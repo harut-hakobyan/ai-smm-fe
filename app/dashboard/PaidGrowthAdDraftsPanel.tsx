@@ -208,7 +208,11 @@ export default function PaidGrowthAdDraftsPanel({
         <span className="paid-draft-lock">Execution locked</span>
       </div>
 
-      {message ? <div className="paid-draft-message">{message}</div> : null}
+      {message ? (
+        <div className="paid-draft-message" role="status" aria-live="polite">
+          {message}
+        </div>
+      ) : null}
       {error ? <div className="inline-error">{error}</div> : null}
 
       <article className="panel paid-draft-create-panel">
