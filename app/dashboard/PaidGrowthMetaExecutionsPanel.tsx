@@ -49,6 +49,12 @@ export default function PaidGrowthMetaExecutionsPanel({
   const [busyPauseId, setBusyPauseId] = useState<number | null>(null);
   const [pauseConfirmId, setPauseConfirmId] = useState<number | null>(null);
   const [pauseReason, setPauseReason] = useState("");
+  const [busyActivationId, setBusyActivationId] = useState<number | null>(null);
+  const [activationConfirmId, setActivationConfirmId] = useState<number | null>(null);
+  const [activationPhrase, setActivationPhrase] = useState("");
+  const [activationUuid, setActivationUuid] = useState("");
+  const [activationBudget, setActivationBudget] = useState("");
+  const [activationCurrency, setActivationCurrency] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -134,6 +140,11 @@ export default function PaidGrowthMetaExecutionsPanel({
 
     return map;
   }, [state?.executions]);
+
+  const packageById = useMemo(
+    () => new Map(packages.map((item) => [item.id, item])),
+    [packages],
+  );
 
   const writerReady =
     state?.execution_enabled === true
@@ -224,6 +235,73 @@ export default function PaidGrowthMetaExecutionsPanel({
     }
   }
 
+  async function activateExecution(item: PaidGrowthMetaExecution) {
+    const packageItem = packageById.get(item.package_id);
+
+    if (
+      !selectedSlug
+      || busyActivationId !== null
+      || state?.activation_enabled !== true
+      || !packageItem
+      || item.remote_deleted_at
+    ) {
+      return;
+    }
+
+    const phrase = activationPhrase.trim();
+    const uuid = activationUuid.trim();
+    const currency = activationCurrency.trim().toUpperCase();
+    const budget = Number(activationBudget);
+    const approvedBudget = Number(packageItem.daily_budget_major);
+    const approvedCurrency = (packageItem.currency || "").trim().toUpperCase();
+
+    if (
+      phrase !== "ACTIVATE PAID ADS"
+      || uuid !== item.uuid
+      || !Number.isFinite(budget)
+      || !Number.isFinite(approvedBudget)
+      || Math.abs(budget - approvedBudget) > 0.001
+      || currency === ""
+      || currency !== approvedCurrency
+    ) {
+      setError(
+        "Activation confirmation must exactly match the phrase, execution UUID, approved budget, and currency.",
+      );
+      return;
+    }
+
+    setBusyActivationId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      await api.post(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/activate`,
+        {
+          confirmation: phrase,
+          execution_uuid: uuid,
+          daily_budget: budget,
+          currency,
+        },
+      );
+
+      setActivationConfirmId(null);
+      setActivationPhrase("");
+      setActivationUuid("");
+      setActivationBudget("");
+      setActivationCurrency("");
+      await load();
+      setMessage(
+        "Paid delivery was activated after explicit human confirmation and live Meta preflight. Automatic agent activation remains disabled.",
+      );
+    } catch (caught) {
+      await load().catch(() => undefined);
+      setError(errorMessage(caught));
+    } finally {
+      setBusyActivationId(null);
+    }
+  }
+
   async function emergencyDelete(item: PaidGrowthMetaExecution) {
     if (!selectedSlug || busyExecutionId !== null || item.remote_deleted_at) return;
 
@@ -278,9 +356,9 @@ export default function PaidGrowthMetaExecutionsPanel({
           <p className="eyebrow">REMOTE META WRITE GATE</p>
           <h3>PAUSED Meta Execution</h3>
           <p>
-            This is the only checkpoint that can write campaign objects to Meta.
-            It creates a single-image campaign, ad set and ad strictly PAUSED,
-            with validate-only checks and rollback. There is no activation action.
+            Remote creation always starts PAUSED with validate-only checks and rollback.
+            Live delivery, when explicitly enabled on the server, requires a separate
+            human-only confirmation gate. Automatic agent activation is never allowed.
           </p>
         </div>
         <span className={writerReady ? "paid-meta-lock is-ready" : "paid-meta-lock"}>
@@ -303,11 +381,21 @@ export default function PaidGrowthMetaExecutionsPanel({
         </div>
         <div>
           <span>Activation</span>
-          <strong>OFF · no endpoint</strong>
+          <strong>
+            {state?.activation_enabled ? "ON · human gate" : "OFF"}
+          </strong>
+        </div>
+        <div>
+          <span>Automatic activation</span>
+          <strong>OFF</strong>
         </div>
         <div>
           <span>Real-money activation</span>
-          <strong>OFF</strong>
+          <strong>
+            {state?.real_money_activation_allowed
+              ? "HUMAN GATE ONLY"
+              : "OFF"}
+          </strong>
         </div>
       </div>
 
@@ -342,6 +430,8 @@ export default function PaidGrowthMetaExecutionsPanel({
             const latest = latestByPackage.get(item.id);
             const completed = [
               "completed",
+              "active",
+              "paused",
               "safety_violation",
               "remote_deleted",
               "remote_delete_failed",
@@ -404,6 +494,28 @@ export default function PaidGrowthMetaExecutionsPanel({
           const rollbackRows = Object.entries(item.rollback ?? {});
           const isSuccess = item.status === "completed";
           const isRolledBack = item.status === "rolled_back";
+          const packageItem = packageById.get(item.package_id);
+          const alreadyActivated =
+            item.latest_activation_event?.status === "activated"
+            || Boolean(item.remote_status?.activation);
+          const activationEligible =
+            state?.activation_enabled === true
+            && ["completed", "paused"].includes(item.status)
+            && !alreadyActivated
+            && !item.remote_deleted_at
+            && Boolean(packageItem);
+          const approvedBudget = Number(packageItem?.daily_budget_major);
+          const approvedCurrency = (packageItem?.currency || "")
+            .trim()
+            .toUpperCase();
+          const activationFormValid =
+            activationPhrase.trim() === "ACTIVATE PAID ADS"
+            && activationUuid.trim() === item.uuid
+            && Number.isFinite(Number(activationBudget))
+            && Number.isFinite(approvedBudget)
+            && Math.abs(Number(activationBudget) - approvedBudget) <= 0.001
+            && activationCurrency.trim().toUpperCase() === approvedCurrency
+            && approvedCurrency !== "";
 
           return (
             <article className="paid-meta-execution-card" key={item.id}>
@@ -411,7 +523,11 @@ export default function PaidGrowthMetaExecutionsPanel({
                 <div>
                   <span className="paid-meta-run-id">#{item.id}</span>
                   <div>
-                    <strong>Meta PAUSED execution</strong>
+                    <strong>
+                      {item.status === "active"
+                        ? "Meta paid execution · LIVE"
+                        : "Meta PAUSED execution"}
+                    </strong>
                     <small>
                       package {item.package_uuid || item.package_id}
                       {" · Graph "}
@@ -453,6 +569,18 @@ export default function PaidGrowthMetaExecutionsPanel({
                   <strong>{item.ad_id || "Not created"}</strong>
                 </div>
               </div>
+
+
+              {item.status === "active" ? (
+                <div className="paid-meta-live-banner">
+                  <strong>LIVE PAID DELIVERY ACTIVE</strong>
+                  <span>
+                    This execution was activated by an explicit human confirmation.
+                    Performance monitoring continues automatically. Automatic agent
+                    activation and reactivation are disabled; use Pause now to stop delivery.
+                  </span>
+                </div>
+              ) : null}
 
 
               {item.latest_performance_snapshot ? (
@@ -756,22 +884,211 @@ export default function PaidGrowthMetaExecutionsPanel({
                 </div>
               ) : null}
 
-              {["completed", "safety_violation", "remote_delete_failed"].includes(item.status)
-                && !item.remote_deleted_at ? (
-                <div className="paid-meta-safety-actions">
+              {item.latest_activation_event ? (
+                <div className="paid-meta-activation-audit">
+                  <div>
+                    <strong>Human activation audit</strong>
+                    <span>
+                      {statusLabel(item.latest_activation_event.status)}
+                      {" · "}
+                      {item.latest_activation_event.requested_by?.name || "User"}
+                      {" · "}
+                      {formatDate(
+                        item.latest_activation_event.activated_at
+                        || item.latest_activation_event.rolled_back_at
+                        || item.latest_activation_event.created_at,
+                      )}
+                    </span>
+                  </div>
+                  <details className="paid-meta-details">
+                    <summary>Activation preflight / result</summary>
+                    <pre className="paid-meta-single-pre">
+                      {JSON.stringify(
+                        {
+                          confirmation: item.latest_activation_event.confirmation_snapshot,
+                          preflight: item.latest_activation_event.preflight_snapshot,
+                          remote_statuses: item.latest_activation_event.remote_statuses,
+                          result: item.latest_activation_event.result,
+                          error: item.latest_activation_event.error,
+                        },
+                        null,
+                        2,
+                      )}
+                    </pre>
+                  </details>
+                </div>
+              ) : null}
+
+              {!item.remote_deleted_at
+                && ["completed", "paused"].includes(item.status)
+                && !alreadyActivated ? (
+                <div
+                  className={
+                    state?.activation_enabled
+                      ? "paid-meta-activation-gate is-enabled"
+                      : "paid-meta-activation-gate"
+                  }
+                >
+                  <div className="paid-meta-activation-gate-head">
+                    <div>
+                      <strong>Human-only activation gate</strong>
+                      <span>
+                        Fresh Meta status, spend, account assets, budget and currency
+                        are revalidated at the moment you click Activate.
+                      </span>
+                    </div>
+                    <small>
+                      {state?.activation_enabled
+                        ? "Server gate ON"
+                        : "Server gate OFF"}
+                    </small>
+                  </div>
+
+                  {!state?.activation_enabled ? (
+                    <div className="paid-meta-activation-disabled">
+                      Live delivery is disabled by the production server safety flag.
+                      The form cannot activate or spend while this flag is OFF.
+                    </div>
+                  ) : null}
+
                   <button
                     type="button"
                     className="button ghost"
-                    disabled={
-                      busyExecutionId !== null
-                      || state?.paused_safety_monitor_enabled !== true
-                    }
-                    onClick={() => void syncExecution(item)}
+                    disabled={!activationEligible || busyActivationId !== null}
+                    onClick={() => {
+                      const opening = activationConfirmId !== item.id;
+                      setActivationConfirmId(opening ? item.id : null);
+                      setActivationPhrase("");
+                      setActivationUuid("");
+                      setActivationBudget("");
+                      setActivationCurrency("");
+                    }}
                   >
-                    {busyExecutionId === item.id
-                      ? "Checking Meta…"
-                      : "Sync remote PAUSED status"}
+                    {activationConfirmId === item.id
+                      ? "Close activation gate"
+                      : "Open human activation gate"}
                   </button>
+
+                  {activationConfirmId === item.id && packageItem ? (
+                    <div className="paid-meta-activation-confirm">
+                      <div className="paid-meta-activation-warning">
+                        <strong>This can start real paid delivery.</strong>
+                        <span>
+                          Approved limit: {packageItem.currency || "currency"}{" "}
+                          {String(packageItem.daily_budget_major ?? "—")}/day.
+                          Activation is one-time for this execution. Reactivation is unsupported.
+                        </span>
+                      </div>
+
+                      <div className="paid-meta-activation-grid">
+                        <label>
+                          Exact phrase
+                          <input
+                            value={activationPhrase}
+                            placeholder="ACTIVATE PAID ADS"
+                            onChange={(event) => setActivationPhrase(event.target.value)}
+                          />
+                        </label>
+                        <label>
+                          Full execution UUID
+                          <input
+                            value={activationUuid}
+                            placeholder={item.uuid}
+                            onChange={(event) => setActivationUuid(event.target.value)}
+                          />
+                        </label>
+                        <label>
+                          Approved daily budget
+                          <input
+                            inputMode="decimal"
+                            value={activationBudget}
+                            placeholder={String(packageItem.daily_budget_major ?? "")}
+                            onChange={(event) => setActivationBudget(event.target.value)}
+                          />
+                        </label>
+                        <label>
+                          Currency
+                          <input
+                            value={activationCurrency}
+                            placeholder={packageItem.currency || ""}
+                            onChange={(event) => setActivationCurrency(event.target.value)}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="paid-meta-activation-checks">
+                        <span className={activationPhrase.trim() === "ACTIVATE PAID ADS" ? "is-ok" : ""}>
+                          Phrase exact
+                        </span>
+                        <span className={activationUuid.trim() === item.uuid ? "is-ok" : ""}>
+                          UUID exact
+                        </span>
+                        <span className={
+                          Number.isFinite(Number(activationBudget))
+                          && Number.isFinite(approvedBudget)
+                          && Math.abs(Number(activationBudget) - approvedBudget) <= 0.001
+                            ? "is-ok"
+                            : ""
+                        }>
+                          Budget exact
+                        </span>
+                        <span className={
+                          activationCurrency.trim().toUpperCase() === approvedCurrency
+                          && approvedCurrency !== ""
+                            ? "is-ok"
+                            : ""
+                        }>
+                          Currency exact
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="button primary"
+                        disabled={
+                          !activationEligible
+                          || !activationFormValid
+                          || busyActivationId !== null
+                        }
+                        onClick={() => void activateExecution(item)}
+                      >
+                        {busyActivationId === item.id
+                          ? "Running live Meta preflight…"
+                          : "Activate paid delivery"}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {alreadyActivated && item.status !== "active" && !item.remote_deleted_at ? (
+                <div className="paid-meta-reactivation-lock">
+                  <strong>Reactivation intentionally unsupported</strong>
+                  <span>
+                    This execution was activated once and later stopped. Build and
+                    approve a fresh package/execution for another paid run.
+                  </span>
+                </div>
+              ) : null}
+
+              {["completed", "active", "paused", "safety_violation", "remote_delete_failed"].includes(item.status)
+                && !item.remote_deleted_at ? (
+                <div className="paid-meta-safety-actions">
+                  {item.status !== "active" ? (
+                    <button
+                      type="button"
+                      className="button ghost"
+                      disabled={
+                        busyExecutionId !== null
+                        || state?.paused_safety_monitor_enabled !== true
+                      }
+                      onClick={() => void syncExecution(item)}
+                    >
+                      {busyExecutionId === item.id
+                        ? "Checking Meta…"
+                        : "Sync remote PAUSED status"}
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"
@@ -819,11 +1136,23 @@ export default function PaidGrowthMetaExecutionsPanel({
               ) : null}
 
               <div className="paid-meta-hard-lock">
-                <strong>Activation unavailable</strong>
+                <strong>
+                  {item.status === "active"
+                    ? "Live delivery is human-controlled"
+                    : alreadyActivated
+                      ? "One-time activation already consumed"
+                      : state?.activation_enabled
+                        ? "Activation requires explicit human confirmation"
+                        : "Activation disabled by server safety flag"}
+                </strong>
                 <span>
-                  This record can only represent PAUSED creation or rollback.
-                  No button or API route in this checkpoint can set campaign,
-                  ad set or ad status to ACTIVE.
+                  {item.status === "active"
+                    ? "AI SMM will monitor performance but cannot autonomously reactivate or start another paid run. Use Pause now or emergency delete to stop/remove delivery."
+                    : alreadyActivated
+                      ? "Reactivation is intentionally unsupported. A new paid run requires a fresh approved package and execution."
+                      : state?.activation_enabled
+                        ? "The server will perform a fresh Meta preflight and requires exact phrase, UUID, approved budget, and currency before any ACTIVE status is sent."
+                        : "Production cannot activate or spend through this gate while SOCIAL_PAID_GROWTH_ACTIVATION_ENABLED is OFF."}
                 </span>
               </div>
             </article>
