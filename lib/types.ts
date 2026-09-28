@@ -429,7 +429,6 @@ export type ManualContentRun = {
   error: string | null;
   started_at: string | null;
   completed_at: string | null;
-  latest_performance_snapshot: PaidGrowthMetaPerformanceSnapshot | null;
   created_at: string | null;
 };
 
@@ -1315,6 +1314,7 @@ export type PaidGrowthMetaExecution = {
   created_by: { id: number; name: string } | null;
   started_at: string | null;
   completed_at: string | null;
+  latest_performance_snapshot: PaidGrowthMetaPerformanceSnapshot | null;
   created_at: string | null;
 };
 
