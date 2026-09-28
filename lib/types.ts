@@ -1094,6 +1094,60 @@ export type MarketIntelligenceState = {
   } | null;
 };
 
+export type MetaAdsAccount = {
+  id: string;
+  account_id?: string | null;
+  name: string | null;
+  account_status?: number | null;
+  currency: string | null;
+  timezone_name: string | null;
+  timezone_offset_hours_utc?: number | null;
+  disable_reason?: number | null;
+};
+
+export type MetaAdsConnectionState = {
+  configured: boolean;
+  connected: boolean;
+  status:
+    | "disconnected"
+    | "active"
+    | "account_selection_required"
+    | "permission_incomplete"
+    | "no_ad_accounts"
+    | "error"
+    | string;
+  meta_user: {
+    id: string | null;
+    name: string | null;
+  } | null;
+  requested_scopes: string[];
+  permissions: Record<string, string>;
+  available_ad_accounts: MetaAdsAccount[];
+  selected_ad_account: MetaAdsAccount | null;
+  capabilities: {
+    token_valid?: boolean;
+    ads_management?: boolean;
+    ads_read?: boolean;
+    business_management?: boolean;
+    ad_accounts_visible?: boolean;
+    required_permissions_ready?: boolean;
+    account_selected?: boolean;
+    planning_only?: boolean;
+    execution_allowed?: boolean;
+  };
+  diagnostics: {
+    missing_required_permissions?: string[];
+    requested_scopes?: string[];
+    ad_accounts_count?: number;
+    graph_version?: string;
+    verified_at?: string;
+  };
+  token_expires_at: string | null;
+  connected_at: string | null;
+  last_verified_at: string | null;
+  last_error: string | null;
+};
+
 export type PaidGrowthPlanItem = {
   id: number;
   sequence: number;
@@ -1151,7 +1205,17 @@ export type PaidGrowthState = {
   execution_mode: "planning_only";
   real_money_execution_allowed: false;
   meta_ads_connection: {
+    configured: boolean;
     connected: boolean;
+    status: string;
+    selected_ad_account: {
+      id: string;
+      name: string | null;
+      currency: string | null;
+      timezone_name: string | null;
+    } | null;
+    required_permissions_ready: boolean;
+    execution_allowed: false;
     reason: string | null;
   };
   model: string;
