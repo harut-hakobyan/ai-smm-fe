@@ -357,6 +357,50 @@ export default function DashboardPage() {
   }, [selectedSlug]);
 
   useEffect(() => {
+    if (!selectedSlug) {
+      setWebsiteSyncState(null);
+      return;
+    }
+
+    loadWebsiteSync().catch((caught) => setError(errorMessage(caught)));
+  }, [selectedSlug]);
+
+  useEffect(() => {
+    if (
+      !selectedSlug ||
+      !["queued", "running"].includes(websiteSyncState?.last_status ?? "")
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      loadWebsiteSync()
+        .then((state) => {
+          if (!state || ["queued", "running"].includes(state.last_status ?? "")) {
+            return;
+          }
+
+          if (state.last_status === "completed") {
+            const media = state.latest_result?.media;
+            setWebsiteSyncMessage(
+              `Website sync complete · ${media?.assets_created ?? 0} new media · ` +
+              `${media?.assets_updated ?? 0} refreshed · ${media?.analysis_queued ?? 0} queued for AI analysis.`,
+            );
+            Promise.all([
+              loadSourceAssets(),
+              loadKnowledge(),
+            ]).catch(() => undefined);
+          } else if (state.last_status === "failed") {
+            setWebsiteSyncMessage("");
+          }
+        })
+        .catch((caught) => setError(errorMessage(caught)));
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [selectedSlug, websiteSyncState?.last_status]);
+
+  useEffect(() => {
     if (!selectedSlug || activeSection !== "command-center") {
       return;
     }
