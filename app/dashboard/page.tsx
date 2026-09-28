@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
 import SalesAttributionPanel from "./SalesAttributionPanel";
 import MarketIntelligencePanel from "./MarketIntelligencePanel";
+import PaidGrowthPanel from "./PaidGrowthPanel";
 import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, WebsiteSyncState, VisualGenerationRun } from "@/lib/types";
 
 const AUTOPILOT_STAGE_LABELS: Record<string, string> = {
@@ -29,6 +30,7 @@ const AGENT_STAGES = [
   ["Learning", "learning"],
   ["Trend Intelligence", "trend_intelligence"],
   ["Market Intelligence", "market_intelligence"],
+  ["Paid Growth Agent", "paid_growth"],
   ["Revenue Intelligence", "revenue_intelligence"],
   ["Reel Intelligence", "reel_intelligence"],
   ["Conversation Intelligence", "conversation_intelligence"],
@@ -105,6 +107,7 @@ const DASHBOARD_NAV = [
   ["knowledge", "Knowledge", "/dashboard/knowledge"],
   ["agents", "AI agents", "/dashboard/agents"],
   ["market-intelligence", "Market Intelligence", "/dashboard/market-intelligence"],
+  ["paid-growth", "Paid Growth", "/dashboard/paid-growth"],
   ["command-center", "Agent Command Center", "/dashboard/command-center"],
   ["content", "Content", "/dashboard/content"],
   ["calendar", "Calendar", "/dashboard/calendar"],
@@ -1952,6 +1955,10 @@ export default function DashboardPage() {
 
         {activeSection === "market-intelligence" ? (
           <MarketIntelligencePanel selectedSlug={selectedSlug} />
+        ) : null}
+
+        {activeSection === "paid-growth" ? (
+          <PaidGrowthPanel selectedSlug={selectedSlug} />
         ) : null}
 
         <section
