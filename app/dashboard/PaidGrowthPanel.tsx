@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import MetaAdsConnectionPanel from "./MetaAdsConnectionPanel";
 import PaidGrowthAdDraftsPanel from "./PaidGrowthAdDraftsPanel";
+import PaidGrowthExecutionPackagesPanel from "./PaidGrowthExecutionPackagesPanel";
 import type { PaidGrowthPlanItem, PaidGrowthState } from "@/lib/types";
 
 type Props = {
@@ -499,6 +500,8 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
         selectedSlug={selectedSlug}
         planItems={items}
       />
+
+      <PaidGrowthExecutionPackagesPanel selectedSlug={selectedSlug} />
     </section>
   );
 }
