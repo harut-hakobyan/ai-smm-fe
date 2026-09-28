@@ -30,6 +30,8 @@ export default function PaidGrowthMetaExecutionsPanel({
   const [packages, setPackages] = useState<PaidGrowthExecutionPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyPackageId, setBusyPackageId] = useState<number | null>(null);
+  const [busyExecutionId, setBusyExecutionId] = useState<number | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -119,6 +121,59 @@ export default function PaidGrowthMetaExecutionsPanel({
     state?.execution_enabled === true
     && state?.paused_write_enabled === true;
 
+  async function syncExecution(item: PaidGrowthMetaExecution) {
+    if (!selectedSlug || busyExecutionId !== null || item.remote_deleted_at) return;
+
+    setBusyExecutionId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.post<{ data: PaidGrowthMetaExecution }>(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/sync`,
+      );
+
+      await load();
+
+      const violations = data.data.remote_status?.violations ?? [];
+
+      setMessage(
+        violations.length
+          ? "Safety monitor found a non-PAUSED Meta object and attempted to restore PAUSED status. Review the audit below."
+          : "Remote Meta status synced. AI-managed delivery objects remain PAUSED.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusyExecutionId(null);
+    }
+  }
+
+  async function emergencyDelete(item: PaidGrowthMetaExecution) {
+    if (!selectedSlug || busyExecutionId !== null || item.remote_deleted_at) return;
+
+    setBusyExecutionId(item.id);
+    setMessage("");
+    setError("");
+
+    try {
+      await api.delete(
+        `/api/v1/tenants/${selectedSlug}/paid-growth/meta-executions/${item.id}/remote`,
+        { data: { confirm_uuid: item.uuid } },
+      );
+
+      setDeleteConfirmId(null);
+      await load();
+      setMessage(
+        "Emergency cleanup completed. Known AI-managed Meta objects were deleted remotely. This immutable package remains locked from being executed again.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusyExecutionId(null);
+    }
+  }
+
   async function createPaused(packageItem: PaidGrowthExecutionPackage) {
     if (!selectedSlug || busyPackageId !== null || !writerReady) return;
 
@@ -168,6 +223,10 @@ export default function PaidGrowthMetaExecutionsPanel({
           <strong>{state?.paused_write_enabled ? "ON" : "OFF"}</strong>
         </div>
         <div>
+          <span>Safety monitor</span>
+          <strong>{state?.paused_safety_monitor_enabled ? "ON" : "OFF"}</strong>
+        </div>
+        <div>
           <span>Activation</span>
           <strong>OFF · no endpoint</strong>
         </div>
@@ -206,7 +265,12 @@ export default function PaidGrowthMetaExecutionsPanel({
         <div className="paid-meta-package-list">
           {approvedPackages.map((item) => {
             const latest = latestByPackage.get(item.id);
-            const completed = latest?.status === "completed";
+            const completed = [
+              "completed",
+              "safety_violation",
+              "remote_deleted",
+              "remote_delete_failed",
+            ].includes(latest?.status ?? "");
             const running = ["queued", "running"].includes(latest?.status ?? "");
             const busy = busyPackageId === item.id || running;
 
@@ -373,6 +437,131 @@ export default function PaidGrowthMetaExecutionsPanel({
                   </div>
                 </div>
               </details>
+
+              {item.last_remote_synced_at ? (
+                <div className="paid-meta-monitor-summary">
+                  <div>
+                    <span>Last remote sync</span>
+                    <strong>{formatDate(item.last_remote_synced_at)}</strong>
+                  </div>
+                  <div>
+                    <span>Safety incident</span>
+                    <strong>
+                      {item.safety_violation_at
+                        ? formatDate(item.safety_violation_at)
+                        : "None"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Safe after sync</span>
+                    <strong>
+                      {item.remote_status?.safe_after_sync === false
+                        ? "NO"
+                        : item.remote_status?.safe_after_sync === true
+                          ? "YES"
+                          : "Unknown"}
+                    </strong>
+                  </div>
+                </div>
+              ) : null}
+
+              {(item.remote_status?.violations ?? []).length ? (
+                <div className="paid-meta-safety-incident">
+                  <strong>Automatic PAUSED safety correction</strong>
+                  <span>
+                    Detected: {(item.remote_status.violations ?? [])
+                      .map(statusLabel)
+                      .join(", ")}. The monitor attempted to set those objects back to PAUSED.
+                  </span>
+                </div>
+              ) : null}
+
+              {Object.keys(item.remote_status ?? {}).length ? (
+                <details className="paid-meta-details">
+                  <summary>Remote PAUSED monitor audit</summary>
+                  <pre className="paid-meta-single-pre">
+                    {JSON.stringify(item.remote_status, null, 2)}
+                  </pre>
+                </details>
+              ) : null}
+
+              {item.remote_deleted_at ? (
+                <div className="paid-meta-remote-deleted">
+                  <strong>Remote objects emergency-deleted</strong>
+                  <span>{formatDate(item.remote_deleted_at)}</span>
+                </div>
+              ) : null}
+
+              {Object.keys(item.remote_delete_audit ?? {}).length ? (
+                <details className="paid-meta-details">
+                  <summary>Emergency delete audit</summary>
+                  <pre className="paid-meta-single-pre">
+                    {JSON.stringify(item.remote_delete_audit, null, 2)}
+                  </pre>
+                </details>
+              ) : null}
+
+              {["completed", "safety_violation", "remote_delete_failed"].includes(item.status)
+                && !item.remote_deleted_at ? (
+                <div className="paid-meta-safety-actions">
+                  <button
+                    type="button"
+                    className="button ghost"
+                    disabled={
+                      busyExecutionId !== null
+                      || state?.paused_safety_monitor_enabled !== true
+                    }
+                    onClick={() => void syncExecution(item)}
+                  >
+                    {busyExecutionId === item.id
+                      ? "Checking Meta…"
+                      : "Sync remote PAUSED status"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="button ghost"
+                    disabled={busyExecutionId !== null}
+                    onClick={() => {
+                      setDeleteConfirmId((current) =>
+                        current === item.id ? null : item.id
+                      );
+                    }}
+                  >
+                    Emergency delete remote objects
+                  </button>
+                </div>
+              ) : null}
+
+              {deleteConfirmId === item.id && !item.remote_deleted_at ? (
+                <div className="paid-meta-delete-confirm">
+                  <strong>Confirm destructive remote cleanup</strong>
+                  <span>
+                    This deletes the known ad, creative, ad set and campaign created
+                    by execution {item.uuid}. It does not enable any new ad.
+                  </span>
+                  <div>
+                    <button
+                      type="button"
+                      className="button ghost"
+                      disabled={busyExecutionId !== null}
+                      onClick={() => setDeleteConfirmId(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={busyExecutionId !== null}
+                      onClick={() => void emergencyDelete(item)}
+                    >
+                      {busyExecutionId === item.id
+                        ? "Deleting remotely…"
+                        : "Confirm emergency delete"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="paid-meta-hard-lock">
                 <strong>Activation unavailable</strong>
