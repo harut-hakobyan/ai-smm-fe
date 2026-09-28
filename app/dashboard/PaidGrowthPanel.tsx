@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import MetaAdsConnectionPanel from "./MetaAdsConnectionPanel";
+import PaidGrowthAdDraftsPanel from "./PaidGrowthAdDraftsPanel";
 import type { PaidGrowthPlanItem, PaidGrowthState } from "@/lib/types";
 
 type Props = {
@@ -493,6 +494,11 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           </article>
         ) : null}
       </div>
+
+      <PaidGrowthAdDraftsPanel
+        selectedSlug={selectedSlug}
+        planItems={items}
+      />
     </section>
   );
 }
