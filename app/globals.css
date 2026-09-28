@@ -8364,3 +8364,116 @@ input:focus, select:focus { border-color: var(--accent); }
     width:100%;
   }
 }
+
+
+/* Meta PAUSED safety monitor */
+.paid-meta-monitor-summary {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+}
+.paid-meta-monitor-summary > div {
+  min-width:0;
+  display:grid;
+  gap:3px;
+  padding:8px;
+  border:1px solid rgba(255,255,255,.045);
+  border-radius:7px;
+}
+.paid-meta-monitor-summary span {
+  color:#718391;
+  font-size:6px;
+  font-weight:850;
+  text-transform:uppercase;
+}
+.paid-meta-monitor-summary strong {
+  color:#dce7ef;
+  font-size:8px;
+}
+.paid-meta-safety-incident {
+  display:grid;
+  gap:3px;
+  padding:9px 10px;
+  border:1px solid rgba(255,193,78,.14);
+  border-radius:8px;
+  background:rgba(255,193,78,.03);
+}
+.paid-meta-safety-incident strong {
+  color:#d0ad68;
+  font-size:8px;
+}
+.paid-meta-safety-incident span {
+  color:#837c6d;
+  font-size:7px;
+  line-height:1.45;
+}
+.paid-meta-single-pre {
+  max-height:280px;
+  overflow:auto;
+  margin:8px 0 0;
+  padding:8px;
+  border-radius:7px;
+  background:#071019;
+  color:#8398a7;
+  font-size:7px;
+  line-height:1.45;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.paid-meta-remote-deleted {
+  display:grid;
+  gap:3px;
+  padding:9px 10px;
+  border:1px solid rgba(120,150,172,.12);
+  border-radius:8px;
+  background:rgba(120,150,172,.025);
+}
+.paid-meta-remote-deleted strong {
+  color:#a7bac7;
+  font-size:8px;
+}
+.paid-meta-remote-deleted span {
+  color:#758995;
+  font-size:7px;
+}
+.paid-meta-safety-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.paid-meta-delete-confirm {
+  display:grid;
+  gap:7px;
+  padding:10px;
+  border:1px solid rgba(255,93,110,.14);
+  border-radius:8px;
+  background:rgba(255,93,110,.025);
+}
+.paid-meta-delete-confirm strong {
+  color:#dda0a8;
+  font-size:8px;
+}
+.paid-meta-delete-confirm span {
+  color:#88767a;
+  font-size:7px;
+  line-height:1.45;
+}
+.paid-meta-delete-confirm > div {
+  display:flex;
+  justify-content:flex-end;
+  gap:7px;
+}
+
+@media (max-width:720px) {
+  .paid-meta-monitor-summary {
+    grid-template-columns:1fr;
+  }
+  .paid-meta-safety-actions,
+  .paid-meta-delete-confirm > div {
+    flex-direction:column;
+  }
+  .paid-meta-safety-actions .button,
+  .paid-meta-delete-confirm .button {
+    width:100%;
+  }
+}
