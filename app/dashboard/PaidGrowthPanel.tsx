@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import MetaAdsConnectionPanel from "./MetaAdsConnectionPanel";
 import type { PaidGrowthPlanItem, PaidGrowthState } from "@/lib/types";
 
 type Props = {
@@ -194,10 +195,18 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
       <div className="paid-growth-safety-banner">
         <strong>No real ad spend is possible in this checkpoint.</strong>
         <span>
-          Meta Ads is not connected yet. This page creates strategy and test plans only;
-          every future paid execution will require a separate Meta connection and human approval.
+          Meta Ads connection can now be verified below, but this page still creates
+          strategy and test plans only. Future paid execution remains separately
+          approval-gated and disabled.
         </span>
       </div>
+
+      <MetaAdsConnectionPanel
+        selectedSlug={selectedSlug}
+        onChanged={() => {
+          void load().catch((caught) => setError(errorMessage(caught)));
+        }}
+      />
 
       {message ? <div className="paid-growth-message">{message}</div> : null}
       {error ? <div className="inline-error">{error}</div> : null}
@@ -269,9 +278,17 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <div className="paid-growth-connection-state">
             <span>Meta Ads connection</span>
             <strong>
-              {state?.meta_ads_connection.connected ? "Connected" : "Not connected"}
+              {state?.meta_ads_connection.selected_ad_account?.name
+                || (state?.meta_ads_connection.connected ? "Connected" : "Not connected")}
             </strong>
-            <small>{state?.meta_ads_connection.reason}</small>
+            <small>
+              {state?.meta_ads_connection.selected_ad_account?.id
+                ? state.meta_ads_connection.selected_ad_account.id
+                  + (state.meta_ads_connection.selected_ad_account.currency
+                    ? " · " + state.meta_ads_connection.selected_ad_account.currency
+                    : "")
+                : state?.meta_ads_connection.reason}
+            </small>
           </div>
         </article>
 
