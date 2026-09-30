@@ -1548,6 +1548,9 @@ export type PaidGrowthPlanItem = {
     | "customer_seed_expansion";
   audience_hypothesis: string;
   audience_constraints: {
+    analysis_mode?: "cold_start_market" | string;
+    historical_private_data_used?: boolean;
+    product_source?: "verified_business_knowledge" | "observed_current_media" | string;
     commercial_segment_only?: boolean;
     sensitive_traits_forbidden?: boolean;
     named_person_targeting_forbidden?: boolean;
@@ -1561,6 +1564,23 @@ export type PaidGrowthPlanItem = {
       city?: string;
     };
     exclusions?: string[];
+    meta_field_recommendations?: Record<string, {
+      value: string;
+      reason: string;
+      evidence: string[];
+      confidence: number;
+      alternative_test: string;
+    }>;
+    experiment_design?: {
+      hypothesis?: string;
+      control?: string;
+      variant?: string;
+      single_variable?: string;
+      duration_days?: number;
+      primary_success_metric?: string;
+      stop_condition?: string;
+      scale_condition?: string;
+    };
   };
   creative_asset_ids: number[];
   creative_direction: string;
@@ -1586,6 +1606,8 @@ export type PaidGrowthPlanItem = {
 export type PaidGrowthState = {
   enabled: boolean;
   execution_mode: "planning_only";
+  analysis_mode?: "cold_start_market" | string;
+  historical_private_data_used?: boolean;
   real_money_execution_allowed: false;
   meta_ads_connection: {
     configured: boolean;
@@ -1612,6 +1634,7 @@ export type PaidGrowthState = {
       currency?: string | null;
       max_items?: number | null;
       execution_mode?: string;
+      analysis_mode?: string;
     };
     result: {
       plan_uuid?: string;
