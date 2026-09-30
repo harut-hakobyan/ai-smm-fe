@@ -98,7 +98,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           if (status === "completed") {
             setPlanning(false);
             setMessage(
-              "Paid Growth plan completed. Review each product, audience, creative and readiness blocker below.",
+              "Cold-start ad analysis completed. Review the exact Meta fields, evidence and test plan below.",
             );
           }
 
@@ -143,7 +143,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
 
       await load();
       setMessage(
-        "Paid Growth Agent started. It is planning only and cannot spend or create Meta ads.",
+        "Cold-start Ads Intelligence started. It is researching and planning only; it cannot spend money.",
       );
     } catch (caught) {
       setPlanning(false);
@@ -181,9 +181,9 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <p className="eyebrow">PAID SALES INTELLIGENCE</p>
           <h2>Paid Growth Agent</h2>
           <p className="panel-copy">
-            Combines Revenue Intelligence, Market Intelligence, attributed orders,
-            verified products and real Media Library assets to decide which product
-            should be tested with which commercial audience and creative.
+            Analyzes the current Armenia market, season and competitor signals together
+            with Muse&apos;s current Media Library products to recommend the exact Meta Ads
+            fields to fill. Cold-start mode does not use past orders, DMs or repeat buyers.
           </p>
         </div>
 
@@ -198,9 +198,8 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
       <div className="paid-growth-safety-banner">
         <strong>No real ad spend is possible in this checkpoint.</strong>
         <span>
-          Meta Ads connection can now be verified below, but this page still creates
-          strategy and test plans only. Future paid execution remains separately
-          approval-gated and disabled.
+          The agent researches and recommends only. It can prepare exact Meta settings,
+          but real campaign activation remains separately approval-gated and disabled.
         </span>
       </div>
 
@@ -223,14 +222,15 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
         <article className="panel paid-growth-controls">
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">TEST GUARDRAILS</p>
-              <h3>Tell the agent how much it may plan around</h3>
+              <p className="eyebrow">COLD-START AD RESEARCH</p>
+              <h3>Analyze the market and build my Meta ad</h3>
             </div>
           </div>
 
           <p className="paid-growth-control-copy">
-            The AI is not allowed to invent a money amount. If you leave the budget
-            empty, it will recommend percentage allocation only.
+            The agent refreshes market intelligence when needed, analyzes current Muse
+            flowers/media, and returns field-by-field Meta recommendations. Budget is
+            optional; if empty, the AI will not invent a money amount.
           </p>
 
           <div className="paid-growth-form">
@@ -275,7 +275,9 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
             disabled={!state?.enabled || planning || runActive}
             onClick={() => void generatePlan()}
           >
-            {planning || runActive ? "Paid Growth is thinking…" : "Generate paid growth plan"}
+            {planning || runActive
+              ? "Analyzing Armenia market…"
+              : "Analyze market & recommend Meta fields"}
           </button>
 
           <div className="paid-growth-connection-state">
@@ -334,7 +336,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           </div>
 
           <p className="paid-growth-summary-copy">
-            {plan?.summary || "Generate the first plan after Revenue Intelligence is ready."}
+            {plan?.summary || "Run the first cold-start market analysis to get exact Meta field recommendations."}
           </p>
 
           <small className="paid-growth-generated-at">
@@ -345,12 +347,12 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
 
       <div className="paid-growth-section-heading">
         <div>
-          <p className="eyebrow">PRODUCT × AUDIENCE × CREATIVE</p>
-          <h3>Ranked paid-growth tests</h3>
+          <p className="eyebrow">MARKET × PRODUCT × META SETTINGS</p>
+          <h3>Recommended ads to create</h3>
         </div>
         <small>
-          Priority is based on orders/revenue evidence first, then external demand,
-          timing, media quality and controlled exploration.
+          Cold-start ranking uses current external market evidence, seasonality,
+          current Muse media/products and controlled experiments — not historical buyers.
         </small>
       </div>
 
@@ -358,6 +360,11 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
         {items.map((item, index) => {
           const geography = item.audience_constraints?.geography ?? {};
           const capability = item.audience_constraints?.requirements?.capability;
+          const metaFields = Object.entries(
+            item.audience_constraints?.meta_field_recommendations ?? {},
+          );
+          const experiment = item.audience_constraints?.experiment_design;
+          const productSource = item.audience_constraints?.product_source;
 
           return (
             <article className="paid-growth-item" key={item.id}>
@@ -432,6 +439,14 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                       ? item.creative_asset_ids.join(", ")
                       : "none selected"}
                   </small>
+                  <small>
+                    Product basis:{" "}
+                    {productSource === "observed_current_media"
+                      ? "observed in current Muse media"
+                      : productSource === "verified_business_knowledge"
+                        ? "verified business knowledge"
+                        : "current tenant evidence"}
+                  </small>
                 </section>
 
                 <section>
@@ -446,6 +461,64 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                   </small>
                 </section>
               </div>
+
+              {metaFields.length ? (
+                <>
+                  <div className="paid-growth-section-heading">
+                    <div>
+                      <p className="eyebrow">EXACT META ADS MANAGER FIELDS</p>
+                      <h3>What to fill and why</h3>
+                    </div>
+                    <small>
+                      Every value includes evidence, confidence and an alternative test.
+                    </small>
+                  </div>
+
+                  <div className="paid-growth-item-grid">
+                    {metaFields.map(([fieldKey, field]) => (
+                      <section key={fieldKey}>
+                        <span>{fieldKey.replaceAll("_", " ")}</span>
+                        <strong>{field.value}</strong>
+                        <p>{field.reason}</p>
+                        <small>
+                          Confidence: {Math.round(field.confidence)}/100
+                        </small>
+                        {field.evidence?.length ? (
+                          <small>
+                            Evidence: {field.evidence.join(" · ")}
+                          </small>
+                        ) : null}
+                        <small>
+                          Alternative test: {field.alternative_test}
+                        </small>
+                      </section>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+
+              {experiment ? (
+                <div className="paid-growth-evidence-grid">
+                  <div>
+                    <span>Controlled test</span>
+                    <strong>{experiment.hypothesis || "A/B test"}</strong>
+                    <p>
+                      Control: {experiment.control || "—"}<br />
+                      Variant: {experiment.variant || "—"}<br />
+                      Change only: {experiment.single_variable || "—"}
+                    </p>
+                    <small>
+                      Test duration: {experiment.duration_days ?? "—"} day(s) · Success:{" "}
+                      {experiment.primary_success_metric || "commercial result"}
+                    </small>
+                  </div>
+                  <div>
+                    <span>Stop / scale rules</span>
+                    <p>{experiment.stop_condition || "No stop rule returned."}</p>
+                    <small>{experiment.scale_condition || "No scale rule returned."}</small>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="paid-growth-evidence-grid">
                 <div>
@@ -490,8 +563,8 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <article className="panel paid-growth-empty">
             <strong>No paid-growth portfolio yet</strong>
             <p>
-              Run Revenue Intelligence first, then generate a Paid Growth plan.
-              Products that are not verified in Business Knowledge will be rejected.
+              Run the cold-start market analysis. The agent can recommend from current
+              Muse Media Library products even before historical sales data exists.
             </p>
           </article>
         ) : null}
