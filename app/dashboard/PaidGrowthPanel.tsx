@@ -333,6 +333,14 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
               <span>Need Meta</span>
               <strong>{readiness.needs_meta_capability ?? 0}</strong>
             </div>
+            <div>
+              <span>Learning</span>
+              <strong>{state?.learning?.ready ? "Ready" : "Building"}</strong>
+            </div>
+            <div>
+              <span>Measured ads</span>
+              <strong>{state?.learning?.measured_executions ?? 0}</strong>
+            </div>
           </div>
 
           <p className="paid-growth-summary-copy">
@@ -351,8 +359,8 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <h3>Recommended ads to create</h3>
         </div>
         <small>
-          Cold-start ranking uses current external market evidence, seasonality,
-          current Muse media/products and controlled experiments — not historical buyers.
+          External-first ranking combines market evidence, product × audience fit,
+          competitor patterns, real Muse media and aggregate Meta learning when ready.
         </small>
       </div>
 
@@ -365,6 +373,10 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           );
           const experiment = item.audience_constraints?.experiment_design;
           const productSource = item.audience_constraints?.product_source;
+          const productAudience = item.audience_constraints?.product_audience_intelligence;
+          const competitorIntel = item.audience_constraints?.competitor_intelligence;
+          const decision = item.audience_constraints?.decision_quality;
+          const prelaunch = decision?.prelaunch_simulation;
 
           return (
             <article className="paid-growth-item" key={item.id}>
@@ -395,6 +407,9 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                 <span>Priority <strong>{score(item.priority_score)}</strong></span>
                 <span>Confidence <strong>{score(item.confidence)}</strong></span>
                 <span>
+                  Pre-launch <strong>{prelaunch ? score(prelaunch.overall_score) : "—"}</strong>
+                </span>
+                <span>
                   Budget share <strong>{Math.round(item.budget_share_percent ?? 0)}%</strong>
                 </span>
                 <span>
@@ -416,6 +431,27 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                         .filter(Boolean)
                         .join(", ")}
                     </small>
+                  ) : null}
+
+                  {productAudience?.ready ? (
+                    <>
+                      <small>
+                        Product × audience: {productAudience.best_age_bands?.join(", ") || "scored"}
+                        {productAudience.best_opportunity_score != null
+                          ? ` · ${Math.round(productAudience.best_opportunity_score)}/100`
+                          : ""}
+                      </small>
+                      {productAudience.age_band_scores?.length ? (
+                        <small>
+                          Age scores: {productAudience.age_band_scores
+                            .slice(0, 3)
+                            .map((row) => `${row.age_band} ${Math.round(row.opportunity_score)}`)
+                            .join(" · ")}
+                        </small>
+                      ) : null}
+                    </>
+                  ) : productAudience?.reason ? (
+                    <small>Product × audience: {productAudience.reason}</small>
                   ) : null}
 
                   {capability ? (
@@ -447,6 +483,15 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                         ? "verified business knowledge"
                         : "current tenant evidence"}
                   </small>
+                  {competitorIntel?.ready ? (
+                    <small>
+                      Competitor signal: {(competitorIntel.saturation_signal ?? "unknown")
+                        .replaceAll("_", " ")}
+                      {competitorIntel.repeated_patterns != null
+                        ? ` · ${competitorIntel.repeated_patterns} repeated pattern(s)`
+                        : ""}
+                    </small>
+                  ) : null}
                 </section>
 
                 <section>
@@ -461,6 +506,47 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                   </small>
                 </section>
               </div>
+
+              {decision ? (
+                <div className="paid-growth-evidence-grid">
+                  <div>
+                    <span>Decision quality</span>
+                    <strong>
+                      {prelaunch
+                        ? `${Math.round(prelaunch.overall_score)}/100 · ${prelaunch.classification.replaceAll("_", " ")}`
+                        : "Not scored"}
+                    </strong>
+                    {prelaunch?.score_components ? (
+                      <p>
+                        {Object.entries(prelaunch.score_components)
+                          .map(([key, value]) => `${key.replaceAll("_", " ")}: ${Math.round(value)}`)
+                          .join(" · ")}
+                      </p>
+                    ) : null}
+                    {prelaunch?.note ? <small>{prelaunch.note}</small> : null}
+                  </div>
+                  <div>
+                    <span>Research gaps / conflicts</span>
+                    {decision.research_gaps?.length ? (
+                      <ul>
+                        {decision.research_gaps.slice(0, 4).map((gap, gapIndex) => (
+                          <li key={`${gap.field_key}-${gapIndex}`}>
+                            {gap.field_key.replaceAll("_", " ")}: {gap.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p>No major research gaps detected.</p>}
+                    {decision.evidence_contradictions?.length ? (
+                      <small>
+                        Evidence conflicts: {decision.evidence_contradictions
+                          .slice(0, 3)
+                          .map((row) => row.field_key.replaceAll("_", " "))
+                          .join(" · ")}
+                      </small>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
 
               {metaFields.length ? (
                 <>
