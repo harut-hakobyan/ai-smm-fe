@@ -1740,12 +1740,39 @@ export type PaidGrowthState = {
     measured_executions: number;
     total_impressions: number;
     commercial_events: number;
+    attributed_orders?: number;
     spend_by_currency: Record<string, number>;
     purchase_value_by_currency: Record<string, number>;
     reliable_field_patterns: Array<Record<string, unknown>>;
     provisional_field_patterns: Array<Record<string, unknown>>;
     prediction_calibration: Record<string, Record<string, number | null>>;
     prediction_vs_actual: Array<Record<string, unknown>>;
+    rules: Record<string, boolean>;
+  };
+  hypothesis_memory?: {
+    total: number;
+    status_counts: Record<string, number>;
+    hypotheses: Array<{
+      id: number;
+      uuid: string;
+      product_key?: string | null;
+      product_name?: string | null;
+      field_key: string;
+      control_value: string;
+      challenger_value: string;
+      status: string;
+      outcome_metric: string;
+      control_trials: number;
+      control_successes: number;
+      challenger_trials: number;
+      challenger_successes: number;
+      probability_challenger_better: number;
+      probability_percent: number;
+      expected_lift_percent?: number | null;
+      confidence: string;
+      evidence_count: number;
+      last_evidence_at?: string | null;
+    }>;
     rules: Record<string, boolean>;
   };
   meta_ads_connection: {
