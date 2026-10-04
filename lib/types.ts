@@ -1684,6 +1684,8 @@ export type AutopilotCapabilities = {
     story_video_generation_available: boolean;
     reel_generation_available: boolean;
     usable_reel_sources: number;
+    reel_block_code?: string | null;
+    reel_block_reason?: string | null;
     carousel_generation_available: boolean;
     generatable_content_types: string[];
   };
