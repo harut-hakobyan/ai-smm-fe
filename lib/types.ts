@@ -1621,6 +1621,30 @@ export type PaidGrowthPlanItem = {
       }>;
       rule?: string;
     };
+    specialist_council?: {
+      specialists: Record<string, {
+        status: string;
+        score: number;
+        recommendation: string;
+        evidence_basis: string[];
+      }>;
+      consensus_score: number;
+      consensus_status: string;
+      score_spread: number;
+      disagreement_detected: boolean;
+      recommended_next_experiment?: {
+        field_key: string;
+        control_value: string;
+        challenger: string;
+        current_confidence: number;
+        causal_status: string;
+        primary_metric: string;
+        secondary_metrics: string[];
+        test_rule: string;
+        decision_rule: string;
+      } | null;
+      rules?: Record<string, boolean>;
+    };
     decision_quality?: {
       field_status_counts?: Record<string, number>;
       research_gaps?: Array<{
