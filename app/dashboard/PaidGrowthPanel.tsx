@@ -154,6 +154,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
   const plan = state?.active_plan;
   const items = plan?.items ?? [];
   const portfolio = plan?.portfolio_intelligence;
+  const adDirector = plan?.ad_director;
 
   const readiness = useMemo(() => {
     return items.reduce(
@@ -362,6 +363,14 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
               </strong>
             </div>
             <div>
+              <span>Ad Director</span>
+              <strong>{adDirector?.decision?.replaceAll("_", " ").toUpperCase() ?? "NOT REVIEWED"}</strong>
+            </div>
+            <div>
+              <span>Director score</span>
+              <strong>{adDirector ? score(adDirector.director_score) : "—"}</strong>
+            </div>
+            <div>
               <span>Portfolio mode</span>
               <strong>{portfolio?.mode?.replaceAll("_", " ") ?? "Learning"}</strong>
             </div>
@@ -382,6 +391,48 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <small className="paid-growth-generated-at">
             {plan ? "Planned " + formatDate(plan.planned_at) : "No active plan yet"}
           </small>
+
+          {adDirector ? (
+            <div className="paid-growth-evidence-grid">
+              <div>
+                <span>Ad Director · final paid-media decision</span>
+                <strong>
+                  {adDirector.decision.replaceAll("_", " ").toUpperCase()} · {Math.round(adDirector.director_score)}/100
+                </strong>
+                <p>
+                  {adDirector.decision === "run"
+                    ? "At least one ad has convergent evidence and may continue into the existing human-approved execution flow."
+                    : adDirector.decision === "test"
+                      ? "Current opportunities are test candidates, not proven winners."
+                      : adDirector.decision === "research"
+                        ? "Resolve evidence gaps before allocating paid budget."
+                        : adDirector.decision === "hold"
+                          ? "Strategy is acceptable but an operational prerequisite is missing."
+                          : "Paid progression is blocked until the blocking condition is removed."}
+                </p>
+                <small>
+                  Director sits above Specialist Council, Counterfactual Critic and Portfolio Brain. Human approval and Meta safety gates still remain mandatory.
+                </small>
+              </div>
+              <div>
+                <span>Director priority order</span>
+                {adDirector.priority_order.length ? (
+                  <ul>
+                    {adDirector.priority_order.slice(0, 4).map((row) => (
+                      <li key={row.plan_item_id}>
+                        {row.decision.toUpperCase()} · {Math.round(row.director_score)}/100 · {row.product_name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No Director-ranked items yet.</p>
+                )}
+                <small>
+                  Run {adDirector.decision_counts.run ?? 0} · Test {adDirector.decision_counts.test ?? 0} · Research {adDirector.decision_counts.research ?? 0} · Hold {adDirector.decision_counts.hold ?? 0} · Block {adDirector.decision_counts.block ?? 0}
+                </small>
+              </div>
+            </div>
+          ) : null}
 
           {portfolio ? (
             <div className="paid-growth-evidence-grid">
@@ -488,6 +539,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           const creativeMatch = item.audience_constraints?.creative_audience_intelligence;
           const specialistCouncil = item.audience_constraints?.specialist_council;
           const counterfactualCritic = item.audience_constraints?.counterfactual_critic;
+          const adDirectorItem = item.audience_constraints?.ad_director;
           const portfolioIntel = item.audience_constraints?.portfolio_intelligence;
           const decision = item.audience_constraints?.decision_quality;
           const prelaunch = decision?.prelaunch_simulation;
@@ -528,6 +580,9 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                 </span>
                 <span>
                   Expected value <strong>{portfolioIntel ? score(portfolioIntel.expected_value_score) : "—"}</strong>
+                </span>
+                <span>
+                  Ad Director <strong>{adDirectorItem ? adDirectorItem.decision.replaceAll("_", " ").toUpperCase() : "—"}</strong>
                 </span>
                 <span>
                   Critic <strong>{counterfactualCritic ? counterfactualCritic.verdict.replaceAll("_", " ") : "—"}</strong>
@@ -678,6 +733,36 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                       <p>No numeric profit forecast allowed yet.</p>
                     )}
                     <small>{portfolioIntel.expectation_caveat}</small>
+                  </div>
+                </div>
+              ) : null}
+
+              {adDirectorItem ? (
+                <div className="paid-growth-evidence-grid">
+                  <div>
+                    <span>Ad Director</span>
+                    <strong>
+                      {adDirectorItem.decision.replaceAll("_", " ").toUpperCase()} · {Math.round(adDirectorItem.director_score)}/100
+                    </strong>
+                    <p>{adDirectorItem.reason}</p>
+                    <small>
+                      Draft {adDirectorItem.gate.ad_draft_allowed ? "allowed" : "blocked"} · Exploit {adDirectorItem.gate.exploit_allowed ? "allowed" : "blocked"} · Real-money activation disabled
+                    </small>
+                  </div>
+                  <div>
+                    <span>Director actions</span>
+                    {adDirectorItem.required_actions.length ? (
+                      <ul>
+                        {adDirectorItem.required_actions.slice(0, 5).map((action) => (
+                          <li key={action}>{action}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>No additional Director action required before the next approved step.</p>
+                    )}
+                    {adDirectorItem.recommended_test ? (
+                      <small>Controlled test is attached to this decision.</small>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
