@@ -153,6 +153,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
 
   const plan = state?.active_plan;
   const items = plan?.items ?? [];
+  const portfolio = plan?.portfolio_intelligence;
 
   const readiness = useMemo(() => {
     return items.reduce(
@@ -360,6 +361,18 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                   (state?.conversation_commerce?.cancelled ?? 0)}
               </strong>
             </div>
+            <div>
+              <span>Portfolio mode</span>
+              <strong>{portfolio?.mode?.replaceAll("_", " ") ?? "Learning"}</strong>
+            </div>
+            <div>
+              <span>Exploit / Explore</span>
+              <strong>
+                {portfolio
+                  ? `${Math.round(portfolio.actual_exploitation_share_percent)}% / ${Math.round(portfolio.actual_exploration_share_percent)}%`
+                  : "0% / 100%"}
+              </strong>
+            </div>
           </div>
 
           <p className="paid-growth-summary-copy">
@@ -369,6 +382,33 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <small className="paid-growth-generated-at">
             {plan ? "Planned " + formatDate(plan.planned_at) : "No active plan yet"}
           </small>
+
+          {portfolio ? (
+            <div className="paid-growth-evidence-grid">
+              <div>
+                <span>Budget portfolio brain</span>
+                <strong>{portfolio.mode.replaceAll("_", " ")}</strong>
+                <p>
+                  Exploit {Math.round(portfolio.actual_exploitation_share_percent)}% · Explore {Math.round(portfolio.actual_exploration_share_percent)}%
+                </p>
+                <small>
+                  {portfolio.profit_optimization_ready
+                    ? "Verified margin + direct attribution are strong enough for profit-aware exploitation."
+                    : portfolio.commercial_exploitation_ready
+                      ? "Commercial evidence can support exploitation, but profit optimization is not yet proven."
+                      : "No proven winner yet. Budget remains focused on learning and validation."}
+                </small>
+              </div>
+              <div>
+                <span>Evidence readiness</span>
+                <strong>{portfolio.direct_attributed_orders} attributed orders</strong>
+                <p>
+                  Profit-ready executions {portfolio.profit_ready_executions} · Exploit items {portfolio.role_counts.exploit ?? 0} · Explore items {portfolio.role_counts.explore ?? 0}
+                </p>
+                <small>Profit claims require verified product margin/COGS and direct attribution.</small>
+              </div>
+            </div>
+          ) : null}
 
           {state?.conversation_commerce?.ready ? (
             <div className="paid-growth-evidence-grid">
@@ -447,6 +487,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           const occasionIntel = item.audience_constraints?.occasion_intelligence;
           const creativeMatch = item.audience_constraints?.creative_audience_intelligence;
           const specialistCouncil = item.audience_constraints?.specialist_council;
+          const portfolioIntel = item.audience_constraints?.portfolio_intelligence;
           const decision = item.audience_constraints?.decision_quality;
           const prelaunch = decision?.prelaunch_simulation;
 
@@ -480,6 +521,12 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                 <span>Confidence <strong>{score(item.confidence)}</strong></span>
                 <span>
                   Pre-launch <strong>{prelaunch ? score(prelaunch.overall_score) : "—"}</strong>
+                </span>
+                <span>
+                  Portfolio <strong>{portfolioIntel?.role?.toUpperCase() ?? "—"}</strong>
+                </span>
+                <span>
+                  Expected value <strong>{portfolioIntel ? score(portfolioIntel.expected_value_score) : "—"}</strong>
                 </span>
                 <span>
                   Budget share <strong>{Math.round(item.budget_share_percent ?? 0)}%</strong>
@@ -606,6 +653,30 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                   </small>
                 </section>
               </div>
+
+              {portfolioIntel ? (
+                <div className="paid-growth-evidence-grid">
+                  <div>
+                    <span>Portfolio role</span>
+                    <strong>{portfolioIntel.role.toUpperCase()} · EV {Math.round(portfolioIntel.expected_value_score)}/100</strong>
+                    <p>{portfolioIntel.allocation_reason}</p>
+                    <small>
+                      Historical executions {portfolioIntel.measured_executions} · attributed orders {portfolioIntel.attributed_orders}
+                      {portfolioIntel.observed_roas != null ? ` · observed ROAS ${portfolioIntel.observed_roas.toFixed(2)}` : ""}
+                    </small>
+                  </div>
+                  <div>
+                    <span>Profit readiness</span>
+                    <strong>{portfolioIntel.profit_ready ? "Margin evidence ready" : "Not proven yet"}</strong>
+                    {portfolioIntel.expected_contribution_ready && portfolioIntel.expected_daily_contribution_after_ad_spend != null ? (
+                      <p>Historical extrapolated contribution: {money(portfolioIntel.expected_daily_contribution_after_ad_spend, plan?.currency)}</p>
+                    ) : (
+                      <p>No numeric profit forecast allowed yet.</p>
+                    )}
+                    <small>{portfolioIntel.expectation_caveat}</small>
+                  </div>
+                </div>
+              ) : null}
 
               {specialistCouncil ? (
                 <div className="paid-growth-evidence-grid">
