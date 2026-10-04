@@ -487,6 +487,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           const occasionIntel = item.audience_constraints?.occasion_intelligence;
           const creativeMatch = item.audience_constraints?.creative_audience_intelligence;
           const specialistCouncil = item.audience_constraints?.specialist_council;
+          const counterfactualCritic = item.audience_constraints?.counterfactual_critic;
           const portfolioIntel = item.audience_constraints?.portfolio_intelligence;
           const decision = item.audience_constraints?.decision_quality;
           const prelaunch = decision?.prelaunch_simulation;
@@ -527,6 +528,9 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                 </span>
                 <span>
                   Expected value <strong>{portfolioIntel ? score(portfolioIntel.expected_value_score) : "—"}</strong>
+                </span>
+                <span>
+                  Critic <strong>{counterfactualCritic ? counterfactualCritic.verdict.replaceAll("_", " ") : "—"}</strong>
                 </span>
                 <span>
                   Budget share <strong>{Math.round(item.budget_share_percent ?? 0)}%</strong>
@@ -715,6 +719,54 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                     ) : (
                       <p>No unresolved field currently has a safe challenger test.</p>
                     )}
+                  </div>
+                </div>
+              ) : null}
+
+              {counterfactualCritic ? (
+                <div className="paid-growth-evidence-grid">
+                  <div>
+                    <span>Counterfactual Critic</span>
+                    <strong>
+                      {counterfactualCritic.verdict.replaceAll("_", " ")} · challenge {Math.round(counterfactualCritic.challenge_score)}/100
+                    </strong>
+                    <p>{counterfactualCritic.strongest_case_against}</p>
+                    <small>{counterfactualCritic.strongest_case_for}</small>
+                    {counterfactualCritic.plan_can_be_wrong_because.length ? (
+                      <ul>
+                        {counterfactualCritic.plan_can_be_wrong_because.slice(0, 4).map((risk) => (
+                          <li key={risk.key}>
+                            {risk.severity.toUpperCase()}: {risk.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                  <div>
+                    <span>Causality / cheaper test</span>
+                    {counterfactualCritic.correlation_causation_checks.length ? (
+                      <ul>
+                        {counterfactualCritic.correlation_causation_checks.slice(0, 3).map((check) => (
+                          <li key={check.key}>{check.warning}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>No material correlation/causation warning detected.</p>
+                    )}
+                    {counterfactualCritic.cheaper_alternative_tests[0] ? (
+                      <>
+                        <strong>
+                          Cheaper test: {counterfactualCritic.cheaper_alternative_tests[0].field_key.replaceAll("_", " ")}
+                        </strong>
+                        <p>
+                          {counterfactualCritic.cheaper_alternative_tests[0].control} → {counterfactualCritic.cheaper_alternative_tests[0].challenger}
+                        </p>
+                        <small>{counterfactualCritic.cheaper_alternative_tests[0].why_cheaper}</small>
+                      </>
+                    ) : null}
+                    {counterfactualCritic.required_actions.length ? (
+                      <small>Required: {counterfactualCritic.required_actions.slice(0, 3).join(" · ")}</small>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
