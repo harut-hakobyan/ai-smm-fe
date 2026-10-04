@@ -1564,6 +1564,62 @@ export type PaidGrowthPlanItem = {
       city?: string;
     };
     exclusions?: string[];
+    aggregated_paid_performance_used?: boolean;
+    ai_proposed_budget_share_percent?: number;
+    product_audience_intelligence?: {
+      ready: boolean;
+      reason?: string;
+      best_age_bands?: string[];
+      best_opportunity_score?: number | null;
+      confidence?: number;
+      age_band_scores?: Array<{
+        age_band: string;
+        opportunity_score: number;
+        confidence: number;
+        support_level: string;
+        occasions?: string[];
+        buyer_contexts?: string[];
+      }>;
+      matched_rows?: Array<Record<string, unknown>>;
+      rule?: string;
+    };
+    competitor_intelligence?: {
+      ready: boolean;
+      reason?: string;
+      dominant_formats?: Record<string, number>;
+      repeated_patterns?: number;
+      saturation_signal?: string;
+      patterns?: Array<Record<string, unknown>>;
+      rule?: string;
+    };
+    decision_quality?: {
+      field_status_counts?: Record<string, number>;
+      research_gaps?: Array<{
+        field_key: string;
+        level: string;
+        reason: string;
+      }>;
+      evidence_contradictions?: Array<{
+        field_key: string;
+        type: string;
+        selected_value: string;
+        other_value: string;
+        strength: string;
+        resolution: string;
+      }>;
+      prelaunch_simulation?: {
+        overall_score: number;
+        classification: string;
+        score_components?: Record<string, number>;
+        challenger_tests?: Array<{
+          field_key: string;
+          current_value: string;
+          challenger: string;
+          test_rule: string;
+        }>;
+        note?: string;
+      };
+    };
     meta_field_recommendations?: Record<string, {
       value: string;
       reason: string;
@@ -1577,12 +1633,14 @@ export type PaidGrowthPlanItem = {
         | "real_asset"
         | "user_constraint"
         | "seasonality"
+        | "first_party_performance"
       >;
       evidence_urls?: string[];
       source_types?: string[];
       caveat?: string;
       evidence_source_domains?: number;
       server_verified?: boolean;
+      first_party_learning?: Record<string, unknown> | null;
       alternative_test: string;
     }>;
     experiment_design?: {
@@ -1623,6 +1681,20 @@ export type PaidGrowthState = {
   analysis_mode?: "cold_start_market" | string;
   historical_private_data_used?: boolean;
   real_money_execution_allowed: false;
+  learning?: {
+    window_days: number;
+    ready: boolean;
+    measured_executions: number;
+    total_impressions: number;
+    commercial_events: number;
+    spend_by_currency: Record<string, number>;
+    purchase_value_by_currency: Record<string, number>;
+    reliable_field_patterns: Array<Record<string, unknown>>;
+    provisional_field_patterns: Array<Record<string, unknown>>;
+    prediction_calibration: Record<string, Record<string, number | null>>;
+    prediction_vs_actual: Array<Record<string, unknown>>;
+    rules: Record<string, boolean>;
+  };
   meta_ads_connection: {
     configured: boolean;
     connected: boolean;
