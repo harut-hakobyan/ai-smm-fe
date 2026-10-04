@@ -31,6 +31,7 @@ const AGENT_STAGES = [
   ["Trend Intelligence", "trend_intelligence"],
   ["Market Intelligence", "market_intelligence"],
   ["Paid Growth Agent", "paid_growth"],
+  ["Ad Director", "ad_director"],
   ["Revenue Intelligence", "revenue_intelligence"],
   ["Reel Intelligence", "reel_intelligence"],
   ["Conversation Intelligence", "conversation_intelligence"],
@@ -2049,6 +2050,67 @@ export default function DashboardPage() {
               </small>
             </article>
           </div>
+
+          {commandCenter?.ad_director ? (
+            <article className="acc-panel acc-revenue-panel">
+              <div className="acc-panel-heading">
+                <div>
+                  <strong>Ad Director</strong>
+                  <small>Final paid-media authority above Paid Growth, Portfolio and Counterfactual Critic</small>
+                </div>
+                <span>
+                  {commandCenter.ad_director.decision.replaceAll("_", " ").toUpperCase()}
+                  {commandCenter.ad_director.director_score != null
+                    ? ` · ${Math.round(commandCenter.ad_director.director_score)}/100`
+                    : ""}
+                </span>
+              </div>
+
+              <div className="acc-revenue-summary">
+                <section>
+                  <span>Run</span>
+                  <strong>{commandCenter.ad_director.decision_counts.run ?? 0}</strong>
+                </section>
+                <section>
+                  <span>Test</span>
+                  <strong>{commandCenter.ad_director.decision_counts.test ?? 0}</strong>
+                </section>
+                <section>
+                  <span>Research / Hold</span>
+                  <strong>
+                    {(commandCenter.ad_director.decision_counts.research ?? 0)
+                      + (commandCenter.ad_director.decision_counts.hold ?? 0)}
+                  </strong>
+                </section>
+                <section>
+                  <span>Block</span>
+                  <strong>{commandCenter.ad_director.decision_counts.block ?? 0}</strong>
+                </section>
+              </div>
+
+              <div className="acc-revenue-opportunities">
+                {commandCenter.ad_director.priority_order.slice(0, 4).map((row) => (
+                  <div className="acc-revenue-opportunity" key={row.plan_item_id}>
+                    <div className="acc-revenue-opportunity-head">
+                      <div>
+                        <span>{row.decision.toUpperCase()}</span>
+                        <h3>{row.product_name}</h3>
+                      </div>
+                      <strong>{Math.round(row.director_score)}</strong>
+                    </div>
+                    <p>{row.reason}</p>
+                  </div>
+                ))}
+              </div>
+
+              <small>
+                Updated from Paid Growth plan #{commandCenter.ad_director.plan_id}
+                {commandCenter.ad_director.planned_at
+                  ? ` · ${formatLocalDateTime(commandCenter.ad_director.planned_at)}`
+                  : ""}
+              </small>
+            </article>
+          ) : null}
 
           {commandCenter?.revenue_intelligence ? (
             <article className="acc-panel acc-revenue-panel">
