@@ -1687,6 +1687,54 @@ export type PaidGrowthPlanItem = {
       } | null;
       rules?: Record<string, boolean>;
     };
+    counterfactual_critic?: {
+      agent: "counterfactual_critic" | string;
+      verdict: "approve" | "approve_with_test" | "research_first" | "block" | string;
+      challenge_score: number;
+      prelaunch_score_reviewed: number;
+      strongest_case_against: string;
+      strongest_case_for: string;
+      plan_can_be_wrong_because: Array<{
+        key: string;
+        severity: "low" | "medium" | "high" | string;
+        reason: string;
+        evidence: string[];
+      }>;
+      contradicting_evidence: Array<{
+        field_key?: string;
+        type?: string;
+        selected_value?: string;
+        other_value?: string;
+        strength?: string;
+        resolution?: string;
+      }>;
+      correlation_causation_checks: Array<{
+        key: string;
+        severity: string;
+        warning: string;
+        resolution: string;
+      }>;
+      cheaper_alternative_tests: Array<{
+        type: string;
+        field_key: string;
+        control: string;
+        challenger: string;
+        why_cheaper: string;
+        decision_rule: string;
+      }>;
+      required_actions: string[];
+      evidence_balance: {
+        support_score: number;
+        high_risks: number;
+        medium_risks: number;
+        contradictions: number;
+        causal_warnings: number;
+        measured_executions: number;
+        attributed_orders: number;
+      };
+      questions_asked: string[];
+      rules: Record<string, boolean>;
+    };
     portfolio_intelligence?: {
       role: "exploit" | "explore" | "validate" | string;
       mode: string;
@@ -1712,6 +1760,9 @@ export type PaidGrowthPlanItem = {
         probability_percent: number | null;
         evidence_count: number;
       };
+      counterfactual_critic_verdict?: string;
+      counterfactual_critic_challenge_score?: number;
+      counterfactual_critic_allows_exploit?: boolean;
       final_budget_share_percent: number;
       exploit_component_percent: number;
       explore_component_percent: number;
