@@ -349,6 +349,17 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
               <span>Supported</span>
               <strong>{state?.hypothesis_memory?.status_counts?.supported ?? 0}</strong>
             </div>
+            <div>
+              <span>Qualified DMs</span>
+              <strong>{state?.conversation_commerce?.qualified_conversations ?? 0}</strong>
+            </div>
+            <div>
+              <span>Lost / stalled</span>
+              <strong>
+                {(state?.conversation_commerce?.stalled_without_order ?? 0) +
+                  (state?.conversation_commerce?.cancelled ?? 0)}
+              </strong>
+            </div>
           </div>
 
           <p className="paid-growth-summary-copy">
@@ -358,6 +369,37 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <small className="paid-growth-generated-at">
             {plan ? "Planned " + formatDate(plan.planned_at) : "No active plan yet"}
           </small>
+
+          {state?.conversation_commerce?.ready ? (
+            <div className="paid-growth-evidence-grid">
+              <div>
+                <span>Conversation quality</span>
+                <strong>
+                  {state.conversation_commerce.average_quality_score != null
+                    ? `${Math.round(state.conversation_commerce.average_quality_score)}/100`
+                    : "—"}
+                </strong>
+                <p>
+                  Qualified {Math.round(state.conversation_commerce.qualified_rate_percent)}% · order rate {Math.round(state.conversation_commerce.conversation_to_order_percent)}%
+                </p>
+                <small>Only aggregate privacy-safe commerce signals are used by Ads Intelligence.</small>
+              </div>
+              <div>
+                <span>Top lost-sale signals</span>
+                {state.conversation_commerce.lost_sale_reasons.length ? (
+                  <ul>
+                    {state.conversation_commerce.lost_sale_reasons.slice(0, 4).map((reason) => (
+                      <li key={reason.reason}>
+                        {reason.reason.replaceAll("_", " ")}: {reason.count} · {Math.round(reason.share_percent)}%
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No reliable lost-sale reason sample yet.</p>
+                )}
+              </div>
+            </div>
+          ) : null}
 
           {state?.hypothesis_memory?.hypotheses?.length ? (
             <div className="paid-growth-evidence-grid">
