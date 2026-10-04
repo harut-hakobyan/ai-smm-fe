@@ -377,6 +377,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           const competitorIntel = item.audience_constraints?.competitor_intelligence;
           const occasionIntel = item.audience_constraints?.occasion_intelligence;
           const creativeMatch = item.audience_constraints?.creative_audience_intelligence;
+          const specialistCouncil = item.audience_constraints?.specialist_council;
           const decision = item.audience_constraints?.decision_quality;
           const prelaunch = decision?.prelaunch_simulation;
 
@@ -536,6 +537,47 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                   </small>
                 </section>
               </div>
+
+              {specialistCouncil ? (
+                <div className="paid-growth-evidence-grid">
+                  <div>
+                    <span>Specialist council</span>
+                    <strong>
+                      {Math.round(specialistCouncil.consensus_score)}/100 · {specialistCouncil.consensus_status.replaceAll("_", " ")}
+                    </strong>
+                    <ul>
+                      {Object.entries(specialistCouncil.specialists).map(([name, specialist]) => (
+                        <li key={name}>
+                          {name.replaceAll("_", " ")}: {Math.round(specialist.score)}/100 · {specialist.status.replaceAll("_", " ")}
+                        </li>
+                      ))}
+                    </ul>
+                    {specialistCouncil.disagreement_detected ? (
+                      <small>Specialist disagreement detected · score spread {Math.round(specialistCouncil.score_spread)}</small>
+                    ) : null}
+                  </div>
+                  <div>
+                    <span>Next controlled test</span>
+                    {specialistCouncil.recommended_next_experiment ? (
+                      <>
+                        <strong>
+                          {specialistCouncil.recommended_next_experiment.field_key.replaceAll("_", " ")}
+                        </strong>
+                        <p>
+                          Control: {specialistCouncil.recommended_next_experiment.control_value}<br />
+                          Challenger: {specialistCouncil.recommended_next_experiment.challenger}
+                        </p>
+                        <small>
+                          Primary metric: {specialistCouncil.recommended_next_experiment.primary_metric.replaceAll("_", " ")}
+                        </small>
+                        <small>{specialistCouncil.recommended_next_experiment.decision_rule}</small>
+                      </>
+                    ) : (
+                      <p>No unresolved field currently has a safe challenger test.</p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
 
               {decision ? (
                 <div className="paid-growth-evidence-grid">
