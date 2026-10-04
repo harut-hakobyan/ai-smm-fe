@@ -181,9 +181,9 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <p className="eyebrow">PAID SALES INTELLIGENCE</p>
           <h2>Paid Growth Agent</h2>
           <p className="panel-copy">
-            Analyzes the current Armenia market, season and competitor signals together
-            with Muse&apos;s current Media Library products to recommend the exact Meta Ads
-            fields to fill. Cold-start mode does not use past orders, DMs or repeat buyers.
+            Combines external market research, product and creative intelligence, Bayesian
+            hypothesis memory and aggregate paid performance to recommend exact Meta Ads fields.
+            Private buyer profiles are not used for targeting.
           </p>
         </div>
 
@@ -341,6 +341,14 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
               <span>Measured ads</span>
               <strong>{state?.learning?.measured_executions ?? 0}</strong>
             </div>
+            <div>
+              <span>Hypotheses</span>
+              <strong>{state?.hypothesis_memory?.total ?? 0}</strong>
+            </div>
+            <div>
+              <span>Supported</span>
+              <strong>{state?.hypothesis_memory?.status_counts?.supported ?? 0}</strong>
+            </div>
           </div>
 
           <p className="paid-growth-summary-copy">
@@ -350,6 +358,25 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <small className="paid-growth-generated-at">
             {plan ? "Planned " + formatDate(plan.planned_at) : "No active plan yet"}
           </small>
+
+          {state?.hypothesis_memory?.hypotheses?.length ? (
+            <div className="paid-growth-evidence-grid">
+              {state.hypothesis_memory.hypotheses.slice(0, 4).map((hypothesis) => (
+                <div key={hypothesis.uuid}>
+                  <span>Hypothesis · {hypothesis.field_key.replaceAll("_", " ")}</span>
+                  <strong>
+                    {hypothesis.control_value} → {hypothesis.challenger_value}
+                  </strong>
+                  <p>
+                    {hypothesis.status.replaceAll("_", " ")} · P(challenger better) {Math.round(hypothesis.probability_percent)}%
+                  </p>
+                  <small>
+                    Evidence {hypothesis.evidence_count} · {hypothesis.outcome_metric.replaceAll("_", " ")} · {hypothesis.confidence}
+                  </small>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </article>
       </div>
 
