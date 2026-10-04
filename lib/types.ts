@@ -1775,6 +1775,31 @@ export type PaidGrowthState = {
     }>;
     rules: Record<string, boolean>;
   };
+  conversation_commerce?: {
+    window_days: number;
+    ready: boolean;
+    conversations: number;
+    qualified_conversations: number;
+    high_intent_conversations: number;
+    orders_placed: number;
+    cancelled: number;
+    stalled_without_order: number;
+    average_quality_score: number | null;
+    qualified_rate_percent: number;
+    high_intent_rate_percent: number;
+    conversation_to_order_percent: number;
+    qualified_to_order_percent: number;
+    quality_bands: Record<string, number>;
+    lost_sale_reasons: Array<{
+      reason: string;
+      count: number;
+      share_percent: number;
+      high_confidence: number;
+      evidence_level: string;
+    }>;
+    top_intents: Array<Record<string, unknown>>;
+    rules: Record<string, boolean>;
+  };
   meta_ads_connection: {
     configured: boolean;
     connected: boolean;
