@@ -748,6 +748,11 @@ export type ConversationSignal = {
   detected_order_amount: number | null;
   detected_order_currency: string | null;
   sales_evidence_summary: string | null;
+  commercial_quality_score?: number | null;
+  commercial_quality_band?: string | null;
+  lost_sale_reason?: string | null;
+  lost_sale_confidence?: string | null;
+  lost_sale_evidence_summary?: string | null;
 };
 
 export type ConversationReplyDraft = {
@@ -804,6 +809,12 @@ export type InstagramSalesPipelineConversation = {
   detected_order_amount: number | null;
   detected_order_currency: string | null;
   evidence_summary: string | null;
+  quality_score?: number | null;
+  quality_band?: string | null;
+  lost_sale_reason?: string | null;
+  lost_sale_confidence?: string | null;
+  lost_sale_evidence_summary?: string | null;
+  lost_sale_at?: string | null;
   event_count: number;
   social_sales_order_id: number | null;
   sales_order_status: string | null;
@@ -871,6 +882,36 @@ export type ConversationIntelligenceState = {
     count: number;
     confidence: string;
   }>;
+  commerce_intelligence?: {
+    window_days: number;
+    ready: boolean;
+    conversations: number;
+    qualified_conversations: number;
+    high_intent_conversations: number;
+    orders_placed: number;
+    cancelled: number;
+    stalled_without_order: number;
+    average_quality_score: number | null;
+    qualified_rate_percent: number;
+    high_intent_rate_percent: number;
+    conversation_to_order_percent: number;
+    qualified_to_order_percent: number;
+    quality_bands: Record<string, number>;
+    lost_sale_reasons: Array<{
+      reason: string;
+      count: number;
+      share_percent: number;
+      high_confidence: number;
+      evidence_level: string;
+    }>;
+    top_intents: Array<{
+      intent: string;
+      count: number;
+      qualified: number;
+      orders: number;
+    }>;
+    rules: Record<string, boolean>;
+  };
   sales_pipeline: {
     enabled: boolean;
     stats: {
@@ -890,6 +931,7 @@ export type ConversationIntelligenceState = {
     sender_ids_encrypted_at_rest: boolean;
     sender_identity_sent_to_ai: boolean;
     raw_messages_used_by_director: boolean;
+    ads_receive_aggregate_conversation_commerce_only?: boolean;
     sales_pipeline_automatic: boolean;
     ai_order_placed_requires_explicit_high_confidence: boolean;
     manual_order_overrides_ai_stage: boolean;
@@ -1645,6 +1687,41 @@ export type PaidGrowthPlanItem = {
       } | null;
       rules?: Record<string, boolean>;
     };
+    portfolio_intelligence?: {
+      role: "exploit" | "explore" | "validate" | string;
+      mode: string;
+      measured_executions: number;
+      order_executions: number;
+      attributed_orders: number;
+      same_currency_spend: number;
+      reliable_attributed_revenue: number;
+      observed_roas: number | null;
+      verified_gross_margin_percent: number | null;
+      observed_contribution_after_ad_spend: number | null;
+      observed_contribution_per_ad_spend: number | null;
+      smoothed_order_signal_probability_percent: number | null;
+      profit_ready: boolean;
+      commercial_evidence_ready: boolean;
+      expected_value_score: number;
+      historical_commercial_score: number;
+      uncertainty_score: number;
+      hypothesis_alignment: {
+        score: number;
+        status: string | null;
+        field_key: string | null;
+        probability_percent: number | null;
+        evidence_count: number;
+      };
+      final_budget_share_percent: number;
+      exploit_component_percent: number;
+      explore_component_percent: number;
+      suggested_daily_budget: number | null;
+      expected_daily_contribution_after_ad_spend: number | null;
+      expected_contribution_ready: boolean;
+      expectation_caveat: string;
+      allocation_reason: string;
+      currency?: string | null;
+    };
     decision_quality?: {
       field_status_counts?: Record<string, number>;
       research_gaps?: Array<{
@@ -1849,7 +1926,24 @@ export type PaidGrowthState = {
     max_daily_budget_guardrail: string | number | null;
     confidence: number | null;
     summary: string | null;
-    rules: Record<string, boolean>;
+    rules: Record<string, unknown>;
+    portfolio_intelligence?: {
+      mode: string;
+      profit_optimization_ready: boolean;
+      commercial_exploitation_ready: boolean;
+      target_exploitation_share_percent: number;
+      target_exploration_share_percent: number;
+      actual_exploitation_share_percent: number;
+      actual_exploration_share_percent: number;
+      role_counts: Record<string, number>;
+      daily_budget_guardrail?: number | null;
+      currency?: string | null;
+      items: number;
+      direct_attributed_orders: number;
+      direct_attributed_order_executions: number;
+      profit_ready_executions: number;
+      rules: Record<string, boolean>;
+    } | null;
     planned_at: string | null;
     items: PaidGrowthPlanItem[];
   } | null;
