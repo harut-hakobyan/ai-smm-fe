@@ -1592,6 +1592,35 @@ export type PaidGrowthPlanItem = {
       patterns?: Array<Record<string, unknown>>;
       rule?: string;
     };
+    occasion_intelligence?: {
+      ready: boolean;
+      reason?: string;
+      best_occasion?: string | null;
+      best_phase?: string | null;
+      best_peak_date?: string | null;
+      days_until_peak?: number | null;
+      best_urgency_score?: number | null;
+      matches?: Array<Record<string, unknown>>;
+      rule?: string;
+    };
+    creative_audience_intelligence?: {
+      ready: boolean;
+      reason?: string;
+      best_asset_id?: number;
+      best_match_score?: number | null;
+      recommended_asset_ids?: number[];
+      ranked_assets?: Array<{
+        asset_id: number;
+        asset_type: string;
+        selected_by_ai: boolean;
+        match_score: number;
+        product_fit_score: number;
+        occasion_fit_score: number;
+        format_fit_score: number;
+        profile_confidence: number;
+      }>;
+      rule?: string;
+    };
     decision_quality?: {
       field_status_counts?: Record<string, number>;
       research_gaps?: Array<{
