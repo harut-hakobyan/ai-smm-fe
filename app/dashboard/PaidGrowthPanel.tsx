@@ -470,7 +470,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                       <h3>What to fill and why</h3>
                     </div>
                     <small>
-                      Every value includes evidence, confidence and an alternative test.
+                      Every value includes evidence, verification status, confidence and an alternative test.
                     </small>
                   </div>
 
@@ -483,10 +483,35 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                         <small>
                           Confidence: {Math.round(field.confidence)}/100
                         </small>
+                        <small>
+                          Verification: {(field.verification_level ?? "hypothesis")
+                            .replaceAll("_", " ")}
+                          {field.server_verified ? " · server verified" : ""}
+                        </small>
+                        {field.verification_basis?.length ? (
+                          <small>
+                            Basis: {field.verification_basis
+                              .map((basis) => basis.replaceAll("_", " "))
+                              .join(" · ")}
+                          </small>
+                        ) : null}
+                        {field.evidence_source_domains ? (
+                          <small>
+                            Independent source domains: {field.evidence_source_domains}
+                          </small>
+                        ) : null}
                         {field.evidence?.length ? (
                           <small>
                             Evidence: {field.evidence.join(" · ")}
                           </small>
+                        ) : null}
+                        {field.evidence_urls?.length ? (
+                          <small>
+                            External sources: {field.evidence_urls.join(" · ")}
+                          </small>
+                        ) : null}
+                        {field.caveat ? (
+                          <small>Caveat: {field.caveat}</small>
                         ) : null}
                         <small>
                           Alternative test: {field.alternative_test}
