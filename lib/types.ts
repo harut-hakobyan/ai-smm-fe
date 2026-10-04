@@ -2288,6 +2288,34 @@ export type AgentCommandCenterState = {
   agent_overview: AgentCommandOverviewItem[];
   handoffs: AgentCommandHandoff[];
   revenue_intelligence: RevenueIntelligenceState | null;
+  ad_director: {
+    plan_id: number;
+    plan_uuid: string;
+    agent: string;
+    decision: "run" | "test" | "research" | "hold" | "block" | string;
+    director_score: number | null;
+    decision_counts: Record<string, number>;
+    priority_order: Array<{
+      plan_item_id: number;
+      product_name: string;
+      decision: string;
+      director_score: number;
+      reason: string;
+    }>;
+    execution_policy: Record<string, string>;
+    rules: Record<string, boolean>;
+    items: Array<{
+      plan_item_id: number;
+      product_name: string;
+      decision: string;
+      director_score: number | null;
+      reason: string | null;
+      draft_allowed: boolean;
+      exploit_allowed: boolean;
+      budget_share_percent: number | null;
+    }>;
+    planned_at: string | null;
+  } | null;
   asset_requests: DirectorAssetRequest[];
   recent_runs: AgentCommandRun[];
 };
