@@ -1735,6 +1735,40 @@ export type PaidGrowthPlanItem = {
       questions_asked: string[];
       rules: Record<string, boolean>;
     };
+    ad_director?: {
+      agent: "ad_director" | string;
+      decision: "run" | "test" | "research" | "hold" | "block" | string;
+      director_score: number;
+      reason: string;
+      inputs: {
+        critic_verdict?: string;
+        critic_challenge_score?: number;
+        specialist_consensus_score?: number;
+        specialist_consensus_status?: string | null;
+        prelaunch_score?: number;
+        portfolio_role?: string;
+        portfolio_expected_value_score?: number;
+        portfolio_exploit_allowed?: boolean;
+        learning_ready?: boolean;
+        measured_executions?: number;
+        attributed_orders?: number;
+        hypothesis_score?: number;
+        conversation_commerce_ready?: boolean;
+        meta_connection_ready?: boolean;
+        budget_ready?: boolean;
+      };
+      recommended_test?: Record<string, unknown> | null;
+      required_actions: string[];
+      gate: {
+        ad_draft_allowed: boolean;
+        exploit_allowed: boolean;
+        execution_package_allowed: boolean;
+        real_money_activation_allowed: boolean;
+      };
+      final_budget_share_percent?: number;
+      suggested_daily_budget?: number | null;
+      rules: Record<string, boolean>;
+    };
     portfolio_intelligence?: {
       role: "exploit" | "explore" | "validate" | string;
       mode: string;
@@ -1993,6 +2027,28 @@ export type PaidGrowthState = {
       direct_attributed_orders: number;
       direct_attributed_order_executions: number;
       profit_ready_executions: number;
+      rules: Record<string, boolean>;
+    } | null;
+    ad_director?: {
+      agent: "ad_director" | string;
+      decision: "run" | "test" | "research" | "hold" | "block" | string;
+      director_score: number;
+      items: Array<{
+        plan_item_id: number;
+        product_name: string;
+        decision: string;
+        director_score: number;
+        reason: string;
+      }>;
+      priority_order: Array<{
+        plan_item_id: number;
+        product_name: string;
+        decision: string;
+        director_score: number;
+        reason: string;
+      }>;
+      decision_counts: Record<string, number>;
+      execution_policy: Record<string, string>;
       rules: Record<string, boolean>;
     } | null;
     planned_at: string | null;
