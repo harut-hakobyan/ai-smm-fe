@@ -3197,6 +3197,10 @@ export default function DashboardPage() {
                 const storyAiAllowed =
                   aiImagesAllowed
                   && details?.settings?.allow_ai_story_images === true;
+                const reelBlockReason =
+                  stage === "reel_intelligence"
+                    ? autopilotStatus?.capabilities.content_generation?.reel_block_reason
+                    : null;
 
                 return (
                   <div
@@ -3226,7 +3230,9 @@ export default function DashboardPage() {
                         <span>{agent}</span>
                         <em className={effectiveEnabled ? "agent-ready" : ""}>
                           {effectiveEnabled
-                            ? "Active"
+                            ? stage === "reel_intelligence" && reelBlockReason
+                              ? "Active · blocked"
+                              : "Active"
                             : switchedOn
                               ? "On · unavailable by configuration/safety"
                               : "Switched off"}
@@ -3248,6 +3254,11 @@ export default function DashboardPage() {
                             {details?.settings?.trend_auto_refresh !== false
                               ? `Auto · ${details?.settings?.trend_refresh_interval_hours ?? 12}h · ${trendState?.stale ? "stale" : "fresh"}`
                               : "Manual refresh · cached trends"}
+                          </small>
+                        ) : stage === "reel_intelligence" ? (
+                          <small>
+                            {reelBlockReason
+                              ?? `Usable Reel sources: ${autopilotStatus?.capabilities.content_generation?.usable_reel_sources ?? 0}`}
                           </small>
                         ) : null}
                       </div>
