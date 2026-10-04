@@ -375,6 +375,8 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           const productSource = item.audience_constraints?.product_source;
           const productAudience = item.audience_constraints?.product_audience_intelligence;
           const competitorIntel = item.audience_constraints?.competitor_intelligence;
+          const occasionIntel = item.audience_constraints?.occasion_intelligence;
+          const creativeMatch = item.audience_constraints?.creative_audience_intelligence;
           const decision = item.audience_constraints?.decision_quality;
           const prelaunch = decision?.prelaunch_simulation;
 
@@ -454,6 +456,21 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                     <small>Product × audience: {productAudience.reason}</small>
                   ) : null}
 
+                  {occasionIntel?.ready ? (
+                    <small>
+                      Occasion: {occasionIntel.best_occasion || "matched"}
+                      {occasionIntel.best_phase
+                        ? ` · ${occasionIntel.best_phase.replaceAll("_", " ")}`
+                        : ""}
+                      {occasionIntel.best_peak_date
+                        ? ` · peak ${occasionIntel.best_peak_date}`
+                        : ""}
+                      {occasionIntel.best_urgency_score != null
+                        ? ` · ${Math.round(occasionIntel.best_urgency_score)}/100`
+                        : ""}
+                    </small>
+                  ) : null}
+
                   {capability ? (
                     <small className="paid-growth-blocker">
                       Execution dependency: {capability.replaceAll("_", " ")}
@@ -483,6 +500,19 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                         ? "verified business knowledge"
                         : "current tenant evidence"}
                   </small>
+                  {creativeMatch?.ready ? (
+                    <small>
+                      Creative match: asset #{creativeMatch.best_asset_id ?? "—"}
+                      {creativeMatch.best_match_score != null
+                        ? ` · ${Math.round(creativeMatch.best_match_score)}/100`
+                        : ""}
+                      {creativeMatch.recommended_asset_ids?.length
+                        ? ` · recommended ${creativeMatch.recommended_asset_ids.join(", ")}`
+                        : ""}
+                    </small>
+                  ) : creativeMatch?.reason ? (
+                    <small>Creative match: {creativeMatch.reason}</small>
+                  ) : null}
                   {competitorIntel?.ready ? (
                     <small>
                       Competitor signal: {(competitorIntel.saturation_signal ?? "unknown")
