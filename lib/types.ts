@@ -1569,6 +1569,20 @@ export type PaidGrowthPlanItem = {
       reason: string;
       evidence: string[];
       confidence: number;
+      verification_level?: "verified" | "directional" | "hypothesis" | "blocked";
+      verification_basis?: Array<
+        | "external_market"
+        | "tenant_verified"
+        | "meta_capability"
+        | "real_asset"
+        | "user_constraint"
+        | "seasonality"
+      >;
+      evidence_urls?: string[];
+      source_types?: string[];
+      caveat?: string;
+      evidence_source_domains?: number;
+      server_verified?: boolean;
       alternative_test: string;
     }>;
     experiment_design?: {
