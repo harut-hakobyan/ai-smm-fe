@@ -62,6 +62,12 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
   const [maxItems, setMaxItems] = useState(5);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [activePanel, setActivePanel] = useState<
+    "meta" | "setup" | "portfolio" | "operations" | null
+  >(null);
+  const [selectedItemId, setSelectedItemId] = useState<
+    PaidGrowthPlanItem["id"] | null
+  >(null);
 
   const load = useCallback(async (): Promise<PaidGrowthState> => {
     const { data } = await api.get<{ data: PaidGrowthState }>(
@@ -155,6 +161,30 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
   const items = plan?.items ?? [];
   const portfolio = plan?.portfolio_intelligence;
   const adDirector = plan?.ad_director;
+  const detailsOpen = activePanel !== null || selectedItemId !== null;
+
+  function closeDetails() {
+    setActivePanel(null);
+    setSelectedItemId(null);
+  }
+
+  useEffect(() => {
+    if (!detailsOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeDetails();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [detailsOpen]);
 
   const readiness = useMemo(() => {
     return items.reduce(
@@ -205,12 +235,95 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
         </span>
       </div>
 
-      <MetaAdsConnectionPanel
-        selectedSlug={selectedSlug}
-        onChanged={() => {
-          void load().catch((caught) => setError(errorMessage(caught)));
-        }}
-      />
+      <div className="paid-growth-command-grid">
+        <button
+          type="button"
+          className="paid-growth-command-card"
+          onClick={() => setActivePanel("setup")}
+        >
+          <span>AI PLANNING</span>
+          <strong>{plan ? "Re-analyze market" : "Analyze market"}</strong>
+          <small>
+            Budget, currency and test count stay hidden until you want to run a new plan.
+          </small>
+          <b>Open setup →</b>
+        </button>
+
+        <button
+          type="button"
+          className="paid-growth-command-card"
+          onClick={() => setActivePanel("meta")}
+        >
+          <span>META ADS</span>
+          <strong>
+            {state?.meta_ads_connection.selected_ad_account?.name
+              || (state?.meta_ads_connection.connected ? "Connected" : "Connect account")}
+          </strong>
+          <small>
+            {state?.meta_ads_connection.connected
+              ? "Connection details and account controls."
+              : "Connect Meta when you are ready to use approved campaigns."}
+          </small>
+          <b>View connection →</b>
+        </button>
+
+        <button
+          type="button"
+          className="paid-growth-command-card"
+          onClick={() => setActivePanel("portfolio")}
+        >
+          <span>AI INTELLIGENCE</span>
+          <strong>{items.length} recommendation{items.length === 1 ? "" : "s"}</strong>
+          <small>
+            Confidence {score(plan?.confidence)} · Director {adDirector?.decision?.replaceAll("_", " ") ?? "not reviewed"}.
+          </small>
+          <b>View portfolio →</b>
+        </button>
+
+        <button
+          type="button"
+          className="paid-growth-command-card"
+          onClick={() => setActivePanel("operations")}
+        >
+          <span>APPROVALS & EXECUTION</span>
+          <strong>Campaign operations</strong>
+          <small>
+            Draft approvals, execution packages and Meta execution history are kept here.
+          </small>
+          <b>Open operations →</b>
+        </button>
+      </div>
+
+      {detailsOpen ? (
+        <button
+          type="button"
+          className="paid-growth-modal-backdrop"
+          aria-label="Close Paid Growth details"
+          onClick={closeDetails}
+        />
+      ) : null}
+
+      {activePanel === "meta" ? (
+        <div className="paid-growth-modal-shell" role="dialog" aria-modal="true" aria-label="Meta Ads connection">
+          <div className="paid-growth-modal-header">
+            <div>
+              <p className="eyebrow">META ADS</p>
+              <h3>Connection & account</h3>
+            </div>
+            <button type="button" className="paid-growth-modal-close" onClick={closeDetails}>
+              Close
+            </button>
+          </div>
+          <div className="paid-growth-modal-scroll">
+            <MetaAdsConnectionPanel
+              selectedSlug={selectedSlug}
+              onChanged={() => {
+                void load().catch((caught) => setError(errorMessage(caught)));
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {message ? <div className="paid-growth-message">{message}</div> : null}
       {error ? <div className="inline-error">{error}</div> : null}
@@ -220,7 +333,29 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
         </div>
       ) : null}
 
-      <div className="paid-growth-layout">
+      <div
+        className={
+          "paid-growth-layout " +
+          (activePanel === "setup" || activePanel === "portfolio"
+            ? "is-modal-active is-" + activePanel
+            : "")
+        }
+      >
+        {activePanel === "setup" || activePanel === "portfolio" ? (
+          <div className="paid-growth-modal-header">
+            <div>
+              <p className="eyebrow">
+                {activePanel === "setup" ? "AI PLANNING" : "AI INTELLIGENCE"}
+              </p>
+              <h3>
+                {activePanel === "setup" ? "Analyze market & build a plan" : "Portfolio intelligence"}
+              </h3>
+            </div>
+            <button type="button" className="paid-growth-modal-close" onClick={closeDetails}>
+              Close
+            </button>
+          </div>
+        ) : null}
         <article className="panel paid-growth-controls">
           <div className="panel-heading">
             <div>
@@ -545,7 +680,13 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           const prelaunch = decision?.prelaunch_simulation;
 
           return (
-            <article className="paid-growth-item" key={item.id}>
+            <article
+              className={
+                "paid-growth-item " +
+                (selectedItemId === item.id ? "is-modal-active" : "")
+              }
+              key={item.id}
+            >
               <div className="paid-growth-item-top">
                 <div className="paid-growth-item-title">
                   <span className="paid-growth-rank">#{index + 1}</span>
@@ -558,15 +699,22 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                   </div>
                 </div>
 
-                <span
-                  className={
-                    item.readiness === "planning_only"
-                      ? "paid-growth-readiness is-ready"
-                      : "paid-growth-readiness"
-                  }
-                >
-                  {readinessLabel(item)}
-                </span>
+                <div className="paid-growth-item-actions">
+                  <span
+                    className={
+                      item.readiness === "planning_only"
+                        ? "paid-growth-readiness is-ready"
+                        : "paid-growth-readiness"
+                    }
+                  >
+                    {readinessLabel(item)}
+                  </span>
+                  {selectedItemId === item.id ? (
+                    <button type="button" className="paid-growth-modal-close" onClick={closeDetails}>
+                      Close
+                    </button>
+                  ) : null}
+                </div>
               </div>
 
               <div className="paid-growth-score-row">
@@ -594,6 +742,14 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                   Daily amount <strong>{money(item.suggested_daily_budget, plan?.currency)}</strong>
                 </span>
               </div>
+
+              <button
+                type="button"
+                className="paid-growth-view-details"
+                onClick={() => setSelectedItemId(item.id)}
+              >
+                View full recommendation
+              </button>
 
               <div className="paid-growth-item-grid">
                 <section>
@@ -1030,14 +1186,32 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
         ) : null}
       </div>
 
-      <PaidGrowthAdDraftsPanel
-        selectedSlug={selectedSlug}
-        planItems={items}
-      />
-
-      <PaidGrowthExecutionPackagesPanel selectedSlug={selectedSlug} />
-
-      <PaidGrowthMetaExecutionsPanel selectedSlug={selectedSlug} />
+      {activePanel === "operations" ? (
+        <div
+          className="paid-growth-modal-shell paid-growth-operations-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Paid Growth approvals and execution"
+        >
+          <div className="paid-growth-modal-header">
+            <div>
+              <p className="eyebrow">APPROVALS & EXECUTION</p>
+              <h3>Campaign operations</h3>
+            </div>
+            <button type="button" className="paid-growth-modal-close" onClick={closeDetails}>
+              Close
+            </button>
+          </div>
+          <div className="paid-growth-modal-scroll">
+            <PaidGrowthAdDraftsPanel
+              selectedSlug={selectedSlug}
+              planItems={items}
+            />
+            <PaidGrowthExecutionPackagesPanel selectedSlug={selectedSlug} />
+            <PaidGrowthMetaExecutionsPanel selectedSlug={selectedSlug} />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
