@@ -1149,6 +1149,17 @@ export type MetaAdsAccount = {
 
 export type MetaAdsConnectionState = {
   configured: boolean;
+  app_configuration: {
+    mode: "platform" | "custom";
+    configured: boolean;
+    platform_configured: boolean;
+    custom_configured: boolean;
+    client_id: string | null;
+    secret_configured: boolean;
+    app_name: string | null;
+    redirect_uri: string | null;
+    scopes: string[];
+  };
   connected: boolean;
   status:
     | "disconnected"
