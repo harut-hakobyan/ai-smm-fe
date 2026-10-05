@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { API_BASE_URL, api, errorMessage } from "@/lib/api";
 import SalesAttributionPanel from "./SalesAttributionPanel";
 import MarketIntelligencePanel from "./MarketIntelligencePanel";
+import MetaAdsConnectionPanel from "./MetaAdsConnectionPanel";
 import PaidGrowthPanel from "./PaidGrowthPanel";
 import type { AgentCommandCenterState, ApprovalQueueState, AutopilotRun, AutopilotStatus, BusinessKnowledgeState, ContentCalendarPlan, ContentCalendarState, ContentDraftState, ContentGenerationRun, ConversationIntelligenceState, DirectorAssetRequest, DirectorRun, DirectorState, ImageGenerationProvider, InstagramPerformance, ManualContentRun, ManualContentType, MeResponse, PublisherState, SocialConnection, SocialMediaItem, SourceAsset, StoryOverlayMode, StoryVisualMode, Tenant, TrendIntelligenceState, VisualAsset, VisualAssetState, WebsiteSyncState, VisualGenerationRun } from "@/lib/types";
 
@@ -3778,12 +3779,10 @@ export default function DashboardPage() {
           </article>
 
           <article className={`panel ${activeSection === "connections" ? "" : "dashboard-section-hidden"}`} id="connections">
-            <p className="eyebrow">BUSINESS SOURCE</p>
-            <h2>{profile?.website ? "Website + social" : "Instagram-first ready"}</h2>
+            <p className="eyebrow">CONNECTIONS</p>
+            <h2>Website, Instagram & Meta Ads</h2>
             <p className="panel-copy">
-              {profile?.website
-                ? `Website source: ${profile.website}`
-                : "This workspace does not need a website. Instagram and owner-provided business facts can become its knowledge source."}
+              Manage the data sources and Meta advertising connections for this workspace in one place.
             </p>
 
             <div className="connection-placeholder">
@@ -3971,6 +3970,17 @@ export default function DashboardPage() {
                 </div>
               </div>
             ) : null}
+
+            <div className="connections-meta-section" id="meta-ads">
+              <div className="connections-meta-section-heading">
+                <div>
+                  <p className="eyebrow">PAID ADVERTISING</p>
+                  <h3>Meta Ads</h3>
+                </div>
+                <span>Workspace-specific</span>
+              </div>
+              <MetaAdsConnectionPanel selectedSlug={selectedSlug} />
+            </div>
           </article>
         </section>
 
