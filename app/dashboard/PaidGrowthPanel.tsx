@@ -1,8 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import MetaAdsConnectionPanel from "./MetaAdsConnectionPanel";
 import PaidGrowthAdDraftsPanel from "./PaidGrowthAdDraftsPanel";
 import PaidGrowthExecutionPackagesPanel from "./PaidGrowthExecutionPackagesPanel";
 import PaidGrowthMetaExecutionsPanel from "./PaidGrowthMetaExecutionsPanel";
@@ -63,7 +63,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [activePanel, setActivePanel] = useState<
-    "meta" | "setup" | "portfolio" | "operations" | null
+    "setup" | "portfolio" | "operations" | null
   >(null);
   const [selectedItemId, setSelectedItemId] = useState<
     PaidGrowthPlanItem["id"] | null
@@ -249,23 +249,22 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           <b>Open setup →</b>
         </button>
 
-        <button
-          type="button"
+        <Link
           className="paid-growth-command-card"
-          onClick={() => setActivePanel("meta")}
+          href="/dashboard/connections#meta-ads"
         >
           <span>META ADS</span>
           <strong>
             {state?.meta_ads_connection.selected_ad_account?.name
-              || (state?.meta_ads_connection.connected ? "Connected" : "Connect account")}
+              || (state?.meta_ads_connection.connected ? "Connected" : "Not connected")}
           </strong>
           <small>
             {state?.meta_ads_connection.connected
-              ? "Connection details and account controls."
-              : "Connect Meta when you are ready to use approved campaigns."}
+              ? "Meta Ads is connected for this workspace."
+              : "Set up the workspace Meta App and ad account in Connections."}
           </small>
-          <b>View connection →</b>
-        </button>
+          <b>Manage in Connections →</b>
+        </Link>
 
         <button
           type="button"
@@ -301,28 +300,6 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
           aria-label="Close Paid Growth details"
           onClick={closeDetails}
         />
-      ) : null}
-
-      {activePanel === "meta" ? (
-        <div className="paid-growth-modal-shell" role="dialog" aria-modal="true" aria-label="Meta Ads connection">
-          <div className="paid-growth-modal-header">
-            <div>
-              <p className="eyebrow">META ADS</p>
-              <h3>Connection & account</h3>
-            </div>
-            <button type="button" className="paid-growth-modal-close" onClick={closeDetails}>
-              Close
-            </button>
-          </div>
-          <div className="paid-growth-modal-scroll">
-            <MetaAdsConnectionPanel
-              selectedSlug={selectedSlug}
-              onChanged={() => {
-                void load().catch((caught) => setError(errorMessage(caught)));
-              }}
-            />
-          </div>
-        </div>
       ) : null}
 
       {message ? <div className="paid-growth-message">{message}</div> : null}
@@ -431,6 +408,12 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                     : "")
                 : state?.meta_ads_connection.reason}
             </small>
+            <Link
+              className="paid-growth-manage-connection"
+              href="/dashboard/connections#meta-ads"
+            >
+              Manage Meta Ads in Connections →
+            </Link>
           </div>
         </article>
 
