@@ -9234,3 +9234,63 @@ input:focus, select:focus { border-color: var(--accent); }
     width:100%;
   }
 }
+
+
+/* Connections hub: Meta Ads lives with workspace integrations */
+.connections-meta-section {
+  margin-top:30px;
+  padding-top:24px;
+  border-top:1px solid rgba(255,255,255,.065);
+  scroll-margin-top:24px;
+}
+.connections-meta-section-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:10px;
+}
+.connections-meta-section-heading h3 {
+  margin:3px 0 0;
+  color:#e5edf4;
+  font-size:16px;
+}
+.connections-meta-section-heading > span {
+  padding:5px 8px;
+  border:1px solid rgba(121,92,255,.14);
+  border-radius:999px;
+  background:rgba(121,92,255,.035);
+  color:#a89ae8;
+  font-size:7px;
+  font-weight:850;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+.connections-meta-section .meta-ads-panel {
+  min-height:0;
+  padding:18px;
+  background:rgba(6,16,24,.46);
+  border-color:rgba(255,255,255,.055);
+}
+.paid-growth-command-card {
+  text-decoration:none;
+}
+.paid-growth-manage-connection {
+  margin-top:3px;
+  color:#b8a9ff;
+  font-size:8px;
+  font-weight:800;
+  text-decoration:none;
+}
+.paid-growth-manage-connection:hover {
+  text-decoration:underline;
+}
+@media (max-width:620px) {
+  .connections-meta-section-heading {
+    align-items:flex-start;
+    flex-direction:column;
+  }
+  .connections-meta-section .meta-ads-panel {
+    padding:14px;
+  }
+}
