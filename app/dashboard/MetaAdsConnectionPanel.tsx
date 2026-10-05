@@ -27,6 +27,7 @@ export default function MetaAdsConnectionPanel({
   const [state, setState] = useState<MetaAdsConnectionState | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<
+    | "app-config"
     | "connect"
     | "verify"
     | "select"
@@ -39,6 +40,10 @@ export default function MetaAdsConnectionPanel({
   const [selectedAccountId, setSelectedAccountId] = useState("");
   const [selectedPageId, setSelectedPageId] = useState("");
   const [selectedPixelId, setSelectedPixelId] = useState("");
+  const [appMode, setAppMode] = useState<"platform" | "custom">("platform");
+  const [appName, setAppName] = useState("");
+  const [appClientId, setAppClientId] = useState("");
+  const [appClientSecret, setAppClientSecret] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -48,6 +53,14 @@ export default function MetaAdsConnectionPanel({
     );
 
     setState(data.data);
+    setAppMode(data.data.app_configuration?.mode || "platform");
+    setAppName(data.data.app_configuration?.app_name || "");
+    setAppClientId(
+      data.data.app_configuration?.mode === "custom"
+        ? data.data.app_configuration?.client_id || ""
+        : "",
+    );
+    setAppClientSecret("");
     setSelectedAccountId(
       data.data.selected_ad_account?.id
       || data.data.available_ad_accounts?.[0]?.id
@@ -94,6 +107,75 @@ export default function MetaAdsConnectionPanel({
       .catch((caught) => setError(errorMessage(caught)))
       .finally(() => setLoading(false));
   }, [selectedSlug, load]);
+
+  async function saveAppConfiguration() {
+    if (!selectedSlug || busy) return;
+
+    if (appMode === "custom" && !appClientId.trim()) {
+      setError("Meta App ID is required for a workspace-specific Meta App.");
+      return;
+    }
+
+    if (
+      appMode === "custom"
+      && !appClientSecret.trim()
+      && !state?.app_configuration?.secret_configured
+    ) {
+      setError("Meta App Secret is required the first time you save a custom Meta App.");
+      return;
+    }
+
+    setBusy("app-config");
+    setError("");
+    setMessage("");
+
+    try {
+      const payload: {
+        mode: "platform" | "custom";
+        app_name?: string | null;
+        client_id?: string | null;
+        client_secret?: string;
+      } = { mode: appMode };
+
+      if (appMode === "custom") {
+        payload.app_name = appName.trim() || null;
+        payload.client_id = appClientId.trim();
+        if (appClientSecret.trim()) {
+          payload.client_secret = appClientSecret.trim();
+        }
+      }
+
+      const { data } = await api.put<{ data: MetaAdsConnectionState }>(
+        `/api/v1/tenants/${selectedSlug}/meta-ads/app-config`,
+        payload,
+      );
+
+      setState(data.data);
+      setAppMode(data.data.app_configuration.mode);
+      setAppName(data.data.app_configuration.app_name || "");
+      setAppClientId(
+        data.data.app_configuration.mode === "custom"
+          ? data.data.app_configuration.client_id || ""
+          : "",
+      );
+      setAppClientSecret("");
+      setSelectedAccountId(
+        data.data.selected_ad_account?.id
+        || data.data.available_ad_accounts?.[0]?.id
+        || "",
+      );
+      setMessage(
+        appMode === "custom"
+          ? "Workspace Meta App saved securely. You can now connect this workspace to Meta Ads."
+          : "This workspace now uses the platform default Meta App.",
+      );
+      onChanged?.();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function connect() {
     if (!selectedSlug || busy) return;
@@ -323,12 +405,140 @@ export default function MetaAdsConnectionPanel({
         <div className="inline-error">Meta diagnostics: {state.last_error}</div>
       ) : null}
 
+      <div className="meta-app-config">
+        <div className="meta-app-config-heading">
+          <div>
+            <span>Meta App for this workspace</span>
+            <strong>
+              {appMode === "custom"
+                ? appName.trim() || "Custom Meta App"
+                : "Platform default"}
+            </strong>
+            <small>
+              Each workspace can use its own Meta App. App Secrets are encrypted
+              and never returned to the browser after saving.
+            </small>
+          </div>
+          <span
+            className={
+              state?.app_configuration?.configured
+                ? "meta-app-config-status is-ready"
+                : "meta-app-config-status"
+            }
+          >
+            {state?.app_configuration?.configured ? "Configured" : "Setup needed"}
+          </span>
+        </div>
+
+        <div className="meta-app-mode-picker">
+          <label>
+            Meta App mode
+            <select
+              value={appMode}
+              disabled={busy !== null}
+              onChange={(event) => {
+                setAppMode(event.target.value as "platform" | "custom");
+                setError("");
+              }}
+            >
+              <option value="custom">Custom Meta App for this workspace</option>
+              <option value="platform">Platform default Meta App</option>
+            </select>
+          </label>
+        </div>
+
+        {appMode === "custom" ? (
+          <div className="meta-app-fields">
+            <label>
+              App name
+              <input
+                value={appName}
+                maxLength={191}
+                placeholder="Muse Flower Meta App"
+                disabled={busy !== null}
+                onChange={(event) => setAppName(event.target.value)}
+              />
+            </label>
+            <label>
+              Meta App ID
+              <input
+                value={appClientId}
+                maxLength={64}
+                inputMode="numeric"
+                placeholder="Example: 123456789012345"
+                disabled={busy !== null}
+                onChange={(event) => setAppClientId(event.target.value.replace(/\D/g, ""))}
+              />
+            </label>
+            <label>
+              Meta App Secret
+              <input
+                type="password"
+                value={appClientSecret}
+                maxLength={512}
+                autoComplete="new-password"
+                placeholder={
+                  state?.app_configuration?.mode === "custom"
+                    && state.app_configuration.secret_configured
+                    ? "Saved securely — leave blank to keep it"
+                    : "Enter App Secret"
+                }
+                disabled={busy !== null}
+                onChange={(event) => setAppClientSecret(event.target.value)}
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="meta-app-platform-note">
+            <strong>
+              {state?.app_configuration?.platform_configured
+                ? "Platform Meta App is available."
+                : "Platform Meta App is not configured."}
+            </strong>
+            <span>
+              You can switch to a custom workspace Meta App above instead of changing
+              server-wide credentials.
+            </span>
+          </div>
+        )}
+
+        <div className="meta-app-redirect">
+          <span>OAuth redirect URI</span>
+          <code>
+            {state?.app_configuration?.redirect_uri || "Backend redirect URI unavailable"}
+          </code>
+          <small>Add this exact URI to the Facebook Login OAuth settings of the Meta App.</small>
+        </div>
+
+        <div className="meta-app-config-actions">
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy !== null}
+            onClick={() => void saveAppConfiguration()}
+          >
+            {busy === "app-config" ? "Saving Meta App…" : "Save Meta App setup"}
+          </button>
+          {state?.connected ? (
+            <small>
+              Changing App ID, App Secret, or app mode disconnects the existing
+              Meta Ads token so credentials from two Meta Apps cannot be mixed.
+            </small>
+          ) : null}
+        </div>
+      </div>
+
       {!state?.configured ? (
         <div className="meta-ads-unconfigured">
-          <strong>Backend OAuth credentials are not configured yet.</strong>
+          <strong>
+            {appMode === "custom"
+              ? "Workspace Meta App setup is incomplete."
+              : "Platform default Meta App is not configured."}
+          </strong>
           <p>
-            Add META_ADS_CLIENT_ID and META_ADS_CLIENT_SECRET on the backend.
-            The feature remains unavailable until those credentials exist.
+            {appMode === "custom"
+              ? "Enter the Meta App ID and App Secret above, save the setup, then connect Meta Ads."
+              : "Choose Custom Meta App above to configure this workspace independently, or configure the platform default app on the server."}
           </p>
         </div>
       ) : !state.connected ? (
