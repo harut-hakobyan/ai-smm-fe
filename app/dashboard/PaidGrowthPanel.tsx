@@ -59,7 +59,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
   const [planning, setPlanning] = useState(false);
   const [dailyBudget, setDailyBudget] = useState("");
   const [currency, setCurrency] = useState("AMD");
-  const [maxItems, setMaxItems] = useState(5);
+  const [maxItems, setMaxItems] = useState(3);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [activePanel, setActivePanel] = useState<
@@ -376,7 +376,7 @@ export default function PaidGrowthPanel({ selectedSlug }: Props) {
                 value={maxItems}
                 onChange={(event) => setMaxItems(Number(event.target.value))}
               >
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
+                {[1, 2, 3].map((count) => (
                   <option value={count} key={count}>{count}</option>
                 ))}
               </select>
